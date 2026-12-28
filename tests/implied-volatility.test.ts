@@ -1,0 +1,66 @@
+import { describe, expect, test } from "vitest";
+import { type VanillaOption, priceOption, solveImpliedVolatility } from "../src/index.js";
+import quantlib from "./reference/european-quantlib.json" with { type: "json" };
+
+const put: VanillaOption = { type: "put", style: "european", strike: 95, expiration: "2027-01-27" };
+const market = { valuationDate: "2026-12-28", spot: 100, rate: 0.04 };
+
+test("it finds the volatility again that QuantLib priced with", () => {
+  let found = 0;
+  for (const { type, strike, expiration, volatility, rate, dividendYield, price } of quantlib.cases) {
+    const option = { type: type as "call" | "put", style: "european", strike, expiration } as const;
+    const inputs = { valuationDate: quantlib.valuationDate, spot: quantlib.spot, rate, dividendYield };
+    const label = JSON.stringify({ ...option, volatility, rate, dividendYield });
+    const answer = solveImpliedVolatility(option, inputs, price);
+
+    const overLowest = price - priceOption(option, { ...inputs, volatility: 0 }).price;
+    // Below this only rounding is left of what volatility adds to the price.
+    if (overLowest < 1e-12 * Math.max(quantlib.spot, strike)) {
+      expect(answer, label).toBeUndefined();
+    } else if (overLowest > 1e-6) {
+      found++;
+      expect(answer, label).toBeCloseTo(volatility, 8);
+    } else {
+      // So little of the price depends on volatility that fewer digits are left.
+      expect(answer, label).toBeCloseTo(volatility, 4);
+    }
+  }
+  expect(found).toBeGreaterThan(300);
+});
+
+test("a volatility already in the market is not used", () => {
+  const { price } = priceOption(put, { ...market, volatility: 0.3 });
+  expect(solveImpliedVolatility(put, market, price)).toBeCloseTo(0.3, 12);
+  expect(solveImpliedVolatility(put, { ...market, volatility: 0.7 }, price)).toBeCloseTo(0.3, 12);
+});
+
+describe("no answer", () => {
+  const deepPut: VanillaOption = { ...put, strike: 150 };
+  const lowest = 150 * Math.exp((-0.04 * 30) / 365) - 100;
+
+  test.each([
+    ["the price is below the lowest possible one", deepPut, lowest - 0.01],
+    ["the price is exactly the lowest possible one", deepPut, lowest],
+    ["an option that costs nothing", put, 0],
+    ["a call that costs more than the share", { ...put, type: "call" } as VanillaOption, 100.01],
+    ["a put that costs more than its strike", put, 95.01],
+  ])("%s", (_name, option, price) => {
+    expect(solveImpliedVolatility(option, market, price)).toBeUndefined();
+  });
+
+  test("on the expiration date", () => {
+    expect(solveImpliedVolatility(put, { ...market, valuationDate: "2027-01-27" }, 1)).toBeUndefined();
+  });
+});
+
+test("the highest answer is 1000%", () => {
+  const at = (volatility: number) => priceOption(put, { ...market, volatility }).price;
+  expect(solveImpliedVolatility(put, market, at(9.9))).toBeCloseTo(9.9, 8);
+  expect(solveImpliedVolatility(put, market, (at(10) + 95) / 2)).toBeUndefined();
+});
+
+test("a price filled in wrongly is an error, not a missing answer", () => {
+  expect(() => solveImpliedVolatility(put, market, -1)).toThrow("marketPrice must not be below 0, but is -1.");
+  expect(() => solveImpliedVolatility(put, market, NaN)).toThrow("marketPrice must be a number, but is NaN.");
+  expect(() => solveImpliedVolatility(put, market, undefined as never)).toThrow("marketPrice is missing.");
+});

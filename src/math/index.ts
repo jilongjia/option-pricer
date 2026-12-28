@@ -3,4 +3,5 @@
  * distribution and root finding. Nothing here knows about options. Used inside
  * the package, not exported from it.
  */
-export {};
+export * from "./normal.js";
+export * from "./root.js";

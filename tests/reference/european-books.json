@@ -1,0 +1,12 @@
+{
+  "source": "Examples in J. C. Hull, Options, Futures, and Other Derivatives, and E. G. Haug, The Complete Guide to Option Pricing Formulas, as quoted in the documentation of the npm package options-greeks 1.0.0. The books themselves were not opened.",
+  "units": "theta per year; vega and rho per 1.00; each answer is rounded as printed",
+  "cases": [
+    { "from": "Hull, stock at 42, call", "type": "call", "spot": 42, "strike": 40, "time": 0.5, "rate": 0.1, "dividendYield": 0, "volatility": 0.2, "answers": { "price": "4.76" } },
+    { "from": "Hull, stock at 42, put", "type": "put", "spot": 42, "strike": 40, "time": 0.5, "rate": 0.1, "dividendYield": 0, "volatility": 0.2, "answers": { "price": "0.81" } },
+    { "from": "Hull, Greek letters, 20 weeks", "type": "call", "spot": 49, "strike": 50, "time": 0.3846, "rate": 0.05, "dividendYield": 0, "volatility": 0.2, "answers": { "delta": "0.522", "gamma": "0.066", "theta": "-4.31", "vega": "12.1", "rho": "8.91" } },
+    { "from": "Hull, index with a dividend yield, two months", "type": "call", "spot": 930, "strike": 900, "time": 0.16666666666666666, "rate": 0.08, "dividendYield": 0.03, "volatility": 0.2, "answers": { "price": "51.83" } },
+    { "from": "Haug, Black-Scholes", "type": "call", "spot": 60, "strike": 65, "time": 0.25, "rate": 0.08, "dividendYield": 0, "volatility": 0.3, "answers": { "price": "2.1334" } },
+    { "from": "Haug, Merton", "type": "put", "spot": 100, "strike": 95, "time": 0.5, "rate": 0.1, "dividendYield": 0.05, "volatility": 0.2, "answers": { "price": "2.4648" } }
+  ]
+}
