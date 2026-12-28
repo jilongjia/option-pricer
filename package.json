@@ -1,0 +1,42 @@
+{
+  "name": "optionpricer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Option pricing in TypeScript for options on stocks and stock indices: early exercise, dated cash dividends, Greeks and implied volatility.",
+  "keywords": [
+    "options",
+    "option-pricing",
+    "american-options",
+    "dividends",
+    "greeks",
+    "implied-volatility",
+    "finite-difference",
+    "black-scholes"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

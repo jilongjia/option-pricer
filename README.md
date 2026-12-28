@@ -1,0 +1,38 @@
+# optionpricer
+
+Option pricing in TypeScript, for options on stocks and stock indices.
+
+> **Not usable yet.** The project has only just been set up and prices nothing so far.
+
+## Planned
+
+| | |
+| --- | --- |
+| Products | Plain calls and puts, European and American, first; then digital and barrier options |
+| Dividends | Cash amounts on their dates for stocks, an average yield for indices |
+| Results | Price, Greeks, implied volatility, and whether exercising now pays |
+| Methods | Closed formulas and finite differences |
+
+Interest-rate, currency and credit products, live quotes, backtesting and charts
+are outside its scope.
+
+## Layout
+
+| Folder | What is in it |
+| --- | --- |
+| `src/products` | What an option pays and when, without knowing how it is priced |
+| `src/market` | Spot price, rate, volatility, dividends |
+| `src/engines` | The pricing methods, one folder each |
+| `src/measures` | Greeks, implied volatility, early exercise |
+| `tests/reference` | Answers from other sources that the prices are checked against |
+
+## Development
+
+It needs Node.js 22.12 or later.
+
+```bash
+npm install
+npm run check
+```
+
+`check` runs the type check, the tests and the build.
