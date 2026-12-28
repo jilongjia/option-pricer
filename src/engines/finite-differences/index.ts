@@ -1,2 +1,2 @@
-/** Finite differences on a price-time grid: early exercise and dated dividends. */
-export {};
+/** Finite differences on a grid of prices and times: early exercise and dated dividends. */
+export * from "./finite-differences.js";

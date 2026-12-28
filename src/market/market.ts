@@ -26,7 +26,9 @@ export interface Market {
   /** Yearly volatility as a decimal: 0.3 is 30%. */
   readonly volatility: number;
   /**
-   * Cash dividends, for a stock. Those outside the option's life are ignored,
+   * Cash dividends, for a stock. The share price drops by the amount on the
+   * ex-date, and the day before is the last chance to exercise an American
+   * option ahead of it. Dividends outside the option's life are ignored,
    * so one list serves options with different expirations. With neither this
    * nor `dividendYield`, no dividends are assumed.
    */

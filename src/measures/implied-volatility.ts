@@ -1,15 +1,8 @@
 import { MAX_VOLATILITY, checkNotNegative } from "../checks.js";
 import type { MarketWithoutVolatility } from "../market/index.js";
 import { findRoot } from "../math/index.js";
-import { valuer } from "../price.js";
+import { methodFor } from "../price.js";
 import type { VanillaOption } from "../products/index.js";
-
-/**
- * How much more than its lowest possible price an option must cost before a
- * volatility is worked out, as a share of the spot or strike price. Below it,
- * what is left of the price is rounding, and so would the answer be.
- */
-const SMALLEST_MARGIN = 1e-12;
 
 /**
  * The volatility at which the option is worth `marketPrice`, as a decimal: 0.3
@@ -28,11 +21,23 @@ export function solveImpliedVolatility(
   market: MarketWithoutVolatility,
   marketPrice: number,
 ): number | undefined {
-  const valueAt = valuer(option, market);
+  const { priceAt, precision } = methodFor(option, market);
   checkNotNegative("marketPrice", marketPrice);
 
-  const excess = (volatility: number) => valueAt(volatility).price - marketPrice;
-  const margin = SMALLEST_MARGIN * Math.max(market.spot, option.strike);
-  if (excess(0) > -margin || excess(MAX_VOLATILITY) < 0) return undefined;
-  return findRoot(excess, 0, MAX_VOLATILITY);
+  // What is left of a price this close to the lowest possible one is mostly
+  // error, and so would the volatility be.
+  const margin = precision * Math.max(market.spot, option.strike);
+  const excess = (volatility: number) => priceAt(volatility) - marketPrice;
+  if (excess(0) > -margin) return undefined;
+
+  // Go up until the option costs too much. Few options get far, and very high
+  // volatilities are where a grid is least exact.
+  let low = 0;
+  let high = 0.5;
+  while (excess(high) < 0) {
+    if (high === MAX_VOLATILITY) return undefined;
+    low = high;
+    high = Math.min(2 * high, MAX_VOLATILITY);
+  }
+  return findRoot(excess, low, high, precision / 100);
 }

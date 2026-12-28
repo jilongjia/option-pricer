@@ -73,6 +73,13 @@ describe("dividends", () => {
     expect(message({ market: change })).toBe(expected);
   });
 
+  test("more than the share price", () => {
+    const dividends = [within, { exDate: "2027-01-27", amount: 100 }];
+    expect(message({ market: { dividends } })).toBe(
+      "market.dividends until option.expiration add up to more than market.spot (100). They are cash per share.",
+    );
+  });
+
   test("those outside the option's life change nothing", () => {
     const dividends = [
       { exDate: "2026-11-10", amount: 1 },
@@ -80,14 +87,5 @@ describe("dividends", () => {
       { exDate: "2027-01-28", amount: 1 },
     ];
     expect(priceOption(option, { ...market, dividends })).toEqual(priceOption(option, market));
-  });
-});
-
-describe("not priced yet", () => {
-  test("American options", () => {
-    expect(message({ option: { style: "american" } })).toMatch("cannot be priced yet");
-  });
-  test.each(["2026-12-29", "2027-01-27"])("a cash dividend on %s, within the option's life", (exDate) => {
-    expect(message({ market: { dividends: [{ exDate, amount: 1 }] } })).toMatch("cannot be priced yet");
   });
 });

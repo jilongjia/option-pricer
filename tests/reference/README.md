@@ -10,4 +10,6 @@ an answer is never edited to make a test pass.
 | File | What it holds |
 | --- | --- |
 | `european-quantlib.json` | 450 European options priced by QuantLib; `european-quantlib.py` writes it |
+| `american-quantlib.json` | 375 American options without cash dividends, priced by QuantLib; `american-quantlib.py` writes it |
+| `dividends.json` | 112 options with cash dividends, most priced by integration without a grid; `dividends.py` writes it and says how |
 | `european-books.json` | Textbook examples, as quoted by another package |

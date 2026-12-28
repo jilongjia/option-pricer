@@ -59,6 +59,30 @@ test("the highest answer is 1000%", () => {
   expect(solveImpliedVolatility(put, market, (at(10) + 95) / 2)).toBeUndefined();
 });
 
+describe("options without a formula", () => {
+  const stock = { ...market, dividends: [{ exDate: "2027-01-12", amount: 1 }] };
+
+  test.each([
+    ["an American put", { ...put, style: "american" }, { ...market, volatility: 0.3 }],
+    ["an American put on a stock with a dividend", { ...put, style: "american" }, { ...stock, volatility: 0.3 }],
+    ["a European call on a stock with a dividend", { ...put, type: "call" }, { ...stock, volatility: 0.12 }],
+    ["an American call at 250%", { ...put, type: "call", style: "american" }, { ...stock, volatility: 2.5 }],
+  ] as [string, VanillaOption, typeof market & { volatility: number }][])("%s", (_name, option, inputs) => {
+    const { price } = priceOption(option, inputs);
+    expect(solveImpliedVolatility(option, inputs, price)).toBeCloseTo(inputs.volatility, 6);
+  });
+
+  test("many volatilities fit a put that is best exercised now", () => {
+    const deep: VanillaOption = { ...put, style: "american", strike: 125 };
+    expect(priceOption(deep, { ...market, volatility: 0.1 }).price).toBe(25);
+    expect(priceOption(deep, { ...market, volatility: 0.3 }).price).toBe(25);
+    expect(solveImpliedVolatility(deep, market, 25)).toBeUndefined();
+    expect(solveImpliedVolatility(deep, market, 24.9)).toBeUndefined();
+    const volatility = solveImpliedVolatility(deep, market, 25.05)!;
+    expect(priceOption(deep, { ...market, volatility }).price).toBeCloseTo(25.05, 5);
+  });
+});
+
 test("a price filled in wrongly is an error, not a missing answer", () => {
   expect(() => solveImpliedVolatility(put, market, -1)).toThrow("marketPrice must not be below 0, but is -1.");
   expect(() => solveImpliedVolatility(put, market, NaN)).toThrow("marketPrice must be a number, but is NaN.");

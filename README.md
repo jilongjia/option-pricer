@@ -2,8 +2,8 @@
 
 Option pricing in TypeScript, for options on stocks and stock indices.
 
-> **Early days.** It prices European calls and puts so far. American options and
-> dated cash dividends come next. It is not on npm yet, and names may still change.
+> **Early days.** It prices single calls and puts, American and European, with
+> dividends. Strategies come next. It is not on npm yet, and names may still change.
 
 ## Price an option
 
@@ -11,26 +11,26 @@ Option pricing in TypeScript, for options on stocks and stock indices.
 import { priceOption } from "optionpricer";
 
 const result = priceOption(
-  { type: "put", style: "european", strike: 4800, expiration: "2027-03-19" },
+  { type: "put", style: "american", strike: 95, expiration: "2027-01-27" },
   {
     valuationDate: "2026-12-28",
-    spot: 5000,
+    spot: 100,
     rate: 0.04,
-    volatility: 0.18,
-    dividendYield: 0.015,
+    volatility: 0.3,
+    dividends: [{ exDate: "2027-01-12", amount: 1 }],
   },
 );
 ```
 
 | Result | Example | What it says |
 | --- | ---: | --- |
-| `price` | 75.82 | What the option is worth |
-| `delta` | -0.2769 | Change of the price when the spot price rises by 1 |
-| `gamma` | 0.000788 | Change of delta when the spot price rises by 1 |
-| `theta` | -0.7716 | Change of the price when one calendar day passes |
-| `vega` | 7.873 | Change of the price when volatility rises by 1 percentage point |
-| `rho` | -3.241 | Change of the price when the rate rises by 1 percentage point |
-| `exerciseNow` | `false` | Whether exercising now is worth at least as much as keeping the option |
+| `price` | 1.624 | What the option is worth |
+| `delta` | -0.290 | Change of the price when the spot price rises by 1 |
+| `gamma` | 0.040 | Change of delta when the spot price rises by 1 |
+| `theta` | -0.046 | Change of the price when one calendar day passes |
+| `vega` | 0.098 | Change of the price when volatility rises by 1 percentage point |
+| `rho` | -0.022 | Change of the price when the rate rises by 1 percentage point |
+| `exerciseNow` | `false` | Whether exercising now is worth at least as much as keeping the option. Always `false` for European options |
 
 Everything is for the buyer and per share. A contract is usually 100 shares, so
 multiply by 100; for an option you sold, change the sign. The numbers are not
@@ -52,12 +52,16 @@ rounded.
 | `rate` | Yearly risk-free rate, `0.04` for 4% |
 | `volatility` | Yearly volatility, `0.3` for 30% |
 | `dividendYield` | For an index: average yearly dividend yield, `0.015` for 1.5%. Optional |
-| `dividends` | For a stock: a list of `{ exDate, amount }`, with the ex-dividend date and the cash per share. Optional; not priced yet |
+| `dividends` | For a stock: a list of `{ exDate, amount }`, with the ex-dividend date and the cash per share. Optional |
 
 - **Dates** are text, `"YYYY-MM-DD"`, and stand for whole days. An option is
   therefore worth only its payoff on its expiration date.
 - **With no dividends filled in, none are assumed.** For a stock or index that
   pays them, the price is then off.
+- **On an ex-dividend date the share price drops by the dividend.** The day before
+  is the last chance to exercise ahead of it. Theta leaves the drop out, or it
+  would jump the day before. Dividends outside the option's life are ignored, so
+  one list serves many expirations; those not announced yet are for you to estimate.
 - `rate` and `dividendYield` are continuously compounded, and a year has 365 days.
 - Something missing or impossible throws an error that names the field.
 
@@ -69,7 +73,7 @@ pays for it.
 ```ts
 import { solveImpliedVolatility } from "optionpricer";
 
-const volatility = solveImpliedVolatility(option, market, 85); // 0.1916
+const volatility = solveImpliedVolatility(option, market, 1.8); // 0.318
 ```
 
 `market` is the same as above; a volatility in it is not used. The price is per
@@ -77,13 +81,29 @@ share, and best taken halfway between bid and ask, as the last trade may be old.
 
 It gives `undefined` when no single volatility fits: the price is lower than the
 option can be worth, so close to that lowest price that many volatilities fit, or
-higher than it is worth at 1000%.
+higher than it is worth at 1000%. The second is common for American puts deep in
+the money, which are worth exactly what exercising them pays.
+
+## Methods
+
+A formula (Black-Scholes-Merton) prices European options, and American ones that
+are never worth exercising early, such as calls on a stock without dividends.
+Everything else is priced by finite differences: from expiration back to today,
+on a grid of share prices. That takes tens of milliseconds for one option instead
+of a few thousandths.
 
 ## How it is checked
 
-- 450 European options against QuantLib 1.44.1, price and Greeks, to 10 decimals.
+| Against | Options | Largest difference in price |
+| --- | ---: | ---: |
+| QuantLib, European | 450 | below 0.0000000001 |
+| QuantLib, American without cash dividends | 375 | below 0.001, and below 0.0001 for 95% of them |
+| Integration without a grid, or QuantLib, with cash dividends | 112 | below 0.0002 |
+
+- The share price is 100 in all of them, so 0.001 is a tenth of a cent.
+- The Greeks are compared with QuantLib's too, and with prices worked out again
+  with one input moved.
 - Examples from the textbooks of Hull and Haug, as quoted by another package.
-- Every Greek against prices worked out again with one input moved.
 
 The answers and where they are from are in [`tests/reference`](tests/reference).
 
@@ -91,10 +111,8 @@ The answers and where they are from are in [`tests/reference`](tests/reference).
 
 | | |
 | --- | --- |
-| Products | American calls and puts next; then digital and barrier options |
+| Products | Digital and barrier options |
 | Strategies | Any combination of these options, such as an iron condor, priced as the sum of its legs |
-| Dividends | Cash amounts on their dates: the share price drops by the dividend on the ex-date |
-| Methods | Closed formulas and finite differences |
 
 Interest-rate, currency and credit products, live quotes, backtesting and charts
 are outside its scope.
