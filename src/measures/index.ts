@@ -1,5 +1,6 @@
 /**
- * Measures: what is worked out from prices, whichever engine gave them: Greeks,
- * implied volatility, and whether exercising now pays.
+ * Measures: what is worked out from prices: implied volatility, whether
+ * exercising now pays, and the Greeks that an engine does not give itself
+ * (found by moving an input a little and pricing again).
  */
 export {};

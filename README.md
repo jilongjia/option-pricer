@@ -9,6 +9,7 @@ Option pricing in TypeScript, for options on stocks and stock indices.
 | | |
 | --- | --- |
 | Products | Plain calls and puts, European and American, first; then digital and barrier options |
+| Strategies | Any combination of these options, such as an iron condor, priced as the sum of its legs |
 | Dividends | Cash amounts on their dates for stocks, an average yield for indices |
 | Results | Price, Greeks, implied volatility, and whether exercising now pays |
 | Methods | Closed formulas and finite differences |
@@ -18,12 +19,15 @@ are outside its scope.
 
 ## Layout
 
-| Folder | What is in it |
+| Where | What is in it |
 | --- | --- |
-| `src/products` | What an option pays and when, without knowing how it is priced |
+| `src/price.ts` | The main way in; it picks the method |
+| `src/products` | What an option pays and when, without knowing how it is priced; strategies made of several options |
 | `src/market` | Spot price, rate, volatility, dividends |
 | `src/engines` | The pricing methods, one folder each |
-| `src/measures` | Greeks, implied volatility, early exercise |
+| `src/measures` | Implied volatility, early exercise, and the Greeks a method does not give itself |
+| `src/dates` | From calendar dates to time in years |
+| `src/math` | Mathematics shared by the other parts |
 | `tests/reference` | Answers from other sources that the prices are checked against |
 
 ## Development
