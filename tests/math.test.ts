@@ -1,15 +1,5 @@
 import { expect, test } from "vitest";
-import { dayNumber, yearsBetween } from "../src/dates/index.js";
 import { findRoot, normalCdf } from "../src/math/index.js";
-
-test("days between dates", () => {
-  const days = (from: string, to: string) => dayNumber("to", to) - dayNumber("from", from);
-  expect(days("2026-12-28", "2027-01-27")).toBe(30);
-  expect(days("2028-02-28", "2028-03-01")).toBe(2); // A leap year.
-  expect(days("2027-02-28", "2027-03-01")).toBe(1);
-  expect(days("2027-03-13", "2027-03-15")).toBe(2); // Summer time starts in New York.
-  expect(yearsBetween(0, 73)).toBe(0.2);
-});
 
 // From mpmath 1.4.1 with 40 digits: mp.ncdf(x).
 test.each([

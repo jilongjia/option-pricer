@@ -1,38 +1,86 @@
-import { expect, test } from "vitest";
-import { type Market, type Underlying, type VanillaOption, priceOption, priceStrategy, solveImpliedVolatility } from "../src/index.js";
+import { describe, expect, test } from "vitest";
+import readme from "../README.md?raw";
+import * as api from "../src/index.js";
 
-// The examples in README.md. When this test changes, the README has to as well.
-test("the README's example", () => {
-  const option: VanillaOption = { type: "put", style: "american", strike: 95, expiration: "2027-01-27" };
-  const underlying: Underlying = {
-    spot: 100,
-    volatility: 0.3,
-    dividends: [{ exDate: "2027-01-12", amount: 1 }],
-  };
-  const market: Market = { valuationDate: "2026-12-28", rate: 0.04 };
+// The README itself is run here, so that its examples and numbers stay right.
 
-  const { exerciseNow, ...numbers } = priceOption(option, underlying, market);
-  const rounded = Object.fromEntries(Object.entries(numbers).map(([name, value]) => [name, value.toFixed(3)]));
-  expect(rounded).toEqual({
-    price: "1.624", delta: "-0.290", gamma: "0.040", theta: "-0.046", vega: "0.098", rho: "-0.022",
+/** The code blocks in one language. */
+function blocks(language: string): string[] {
+  return [...readme.matchAll(new RegExp(`^\`\`\`${language}\\n([\\s\\S]*?)^\`\`\``, "gm"))].map((found) => found[1]!);
+}
+
+interface Claim {
+  readonly name: string;
+  readonly value: unknown;
+  /** The number, or `true` or `false`, in the comment. */
+  readonly said: string;
+}
+
+/**
+ * Runs an example and gives its `result`, if it has one, and every value that a
+ * comment says something about, as in `result.price; // 1.624`. Imports and
+ * the types of constants are all that has to go to make it plain JavaScript.
+ */
+function run(example: string): { claims: Claim[]; result: unknown } {
+  const plain = example.replace(/^import .*$/gm, "").replace(/^const (\w+): \w+ =/gm, "const $1 =");
+  const commented = /^(.*); \/\/ (-?\d+\.\d+|true|false)\b.*$/gm;
+  const code = plain.replace(commented, (line, statement: string, said: string, at: number) => {
+    if (statement.startsWith("result.")) return `claim("${statement}", ${statement}, "${said}");`;
+    // The end of `const price = ...` or `const { price } = ...`.
+    const name = [...plain.slice(0, at + line.length).matchAll(/^const (?:\{ )?(\w+)/gm)].at(-1)![1]!;
+    return `${statement}; claim("${name}", ${name}, "${said}");`;
   });
-  expect(exerciseNow).toBe(false);
-  expect(solveImpliedVolatility(option, underlying, market, 1.8)?.toFixed(3)).toBe("0.318");
+  const claims: Claim[] = [];
+  const claim = (name: string, value: unknown, said: string) => claims.push({ name, value, said });
+  const body = `"use strict";${code}\nreturn typeof result === "undefined" ? undefined : result;`;
+  const result: unknown = new Function(...Object.keys(api), "claim", body)(...Object.values(api), claim);
+  return { claims, result };
+}
+
+/** A value written with as many decimals as the README gives. */
+function written(value: unknown, said: string): string {
+  return typeof value === "number" ? value.toFixed(said.split(".")[1]?.length ?? 0) : String(value);
+}
+
+describe("the examples give what their comments say", () => {
+  const examples = blocks("ts");
+
+  test.each([
+    ["Quick start", 0, ["result.price", "result.delta", "result.exerciseNow"]],
+    ["with types", 1, ["price"]],
+    ["a strategy", 2, ["result.price", "result.theta", "result.legs[1].price"]],
+    ["implied volatility", 3, ["volatility"]],
+  ] as const)("%s", (_name, index, names) => {
+    const { claims } = run(examples[index]!);
+    expect(claims.map(({ name }) => name)).toEqual(names);
+    for (const { name, value, said } of claims) expect(written(value, said), name).toBe(said);
+  });
+
+  test("there are no others", () => {
+    expect(examples).toHaveLength(4);
+  });
 });
 
-test("the README's iron condor", () => {
-  const expiration = "2027-01-27";
-  const result = priceStrategy(
-    [
-      { quantity: 1, type: "put", style: "american", strike: 90, expiration, volatility: 0.34 },
-      { quantity: -1, type: "put", style: "american", strike: 95, expiration, volatility: 0.32 },
-      { quantity: -1, type: "call", style: "american", strike: 105, expiration, volatility: 0.28 },
-      { quantity: 1, type: "call", style: "american", strike: 110, expiration, volatility: 0.27 },
-    ],
-    { spot: 100, dividends: [{ exDate: "2027-01-12", amount: 1 }] },
-    { valuationDate: "2026-12-28", rate: 0.04 },
-  );
-  expect(result.price.toFixed(3)).toBe("-1.906");
-  expect(result.theta.toFixed(3)).toBe("0.038");
-  expect(result.legs[1]?.price.toFixed(3)).toBe("1.821");
+test("the table of what comes back is the Quick start's result", () => {
+  const section = readme.split("\n## What you get back\n")[1]!.split("\n## ")[0]!;
+  const rows = [...section.matchAll(/^\| `(\w+)` \| `?([^`|]+?)`? \|/gm)].map(([, name, said]) => [name!, said!] as const);
+  const result = run(blocks("ts")[0]!).result as Record<string, unknown>;
+  expect(rows.map(([name]) => name)).toEqual(Object.keys(result));
+  for (const [name, said] of rows) expect(written(result[name], said), name).toBe(said);
+});
+
+test("the errors it shows are the ones that come", () => {
+  const option = { type: "put", style: "american", strike: 95, expiration: "2027-01-27" } as const;
+  const underlying = { spot: 100, volatility: 0.3 };
+  const market = { valuationDate: "2026-12-28", rate: 0.04 };
+  const shown = blocks("text").flatMap((block) => block.trim().split("\n"));
+  expect(shown).toHaveLength(2);
+  expect(() => api.priceOption(option, underlying, { ...market, rate: 4 })).toThrow(shown[0]!);
+  expect(() => api.priceOption({ ...option, dividends: [] } as never, underlying, market)).toThrow(shown[1]!);
+});
+
+test("its way to write today's date gives one that is accepted", () => {
+  const today = /`(new Date\(\)\.toLocaleDateString\([^`]+)`/.exec(readme)![1]!;
+  const date: unknown = new Function(`return ${today};`)();
+  expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 });

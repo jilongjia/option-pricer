@@ -50,6 +50,12 @@ describe("something missing", () => {
 });
 
 describe("something wrong", () => {
+  test("text in place of one of the three", () => {
+    expect(() => priceOption("AAPL" as never, underlying, market)).toThrow('option must be an object, but is "AAPL".');
+    expect(() => priceOption(option, "AAPL" as never, market)).toThrow('underlying must be an object, but is "AAPL".');
+    expect(() => priceOption(option, underlying, "2026-12-28" as never)).toThrow('market must be an object, but is "2026-12-28".');
+  });
+
   test.each([
     [{ option: { type: "Put" } }, 'option.type must be "call" or "put", but is "Put".'],
     [{ option: { style: "bermudan" } }, 'option.style must be "american" or "european", but is "bermudan".'],
@@ -63,7 +69,7 @@ describe("something wrong", () => {
     [{ market: { rate: 4 } }, "market.rate is 4, which means 400%. Write 4% as 0.04."],
     [{ market: { rate: -4 } }, "market.rate is -4, which means -400%. Write -4% as -0.04."],
     [{ underlying: { dividendYield: 1.5 } }, "underlying.dividendYield is 1.5, which means 150%. Write 1.5% as 0.015."],
-  ])("%j", (changes, expected) => {
+  ])("$1", (changes, expected) => {
     expect(message(changes)).toBe(expected);
   });
 
@@ -92,7 +98,7 @@ describe("a field that is not known", () => {
       { underlying: { dividends: [{ exDate: "2027-01-12", amount: 1, payDate: "2027-01-20" }] } },
       "underlying.dividends[0].payDate is not a known field. The fields of underlying.dividends[0] are exDate, amount.",
     ],
-  ])("%j", (changes, expected) => {
+  ])("$1", (changes, expected) => {
     expect(message(changes)).toBe(expected);
   });
 
@@ -135,7 +141,7 @@ describe("dividends", () => {
     [{ dividends: [within, { amount: 1 }] }, "underlying.dividends[1].exDate is missing."],
     [{ dividends: [{ exDate: "2027-01-12" }] }, "underlying.dividends[0].amount is missing."],
     [{ dividends: [{ ...within, amount: -1 }] }, "underlying.dividends[0].amount must not be below 0, but is -1."],
-  ])("%j", (change, expected) => {
+  ])("$1", (change, expected) => {
     expect(message({ underlying: change })).toBe(expected);
   });
 

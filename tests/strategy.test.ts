@@ -179,7 +179,7 @@ describe("mistakes name the leg", () => {
       { volatilty: 0.5 },
       "legs[1].volatilty is not a known field. The fields of legs[1] are type, style, strike, expiration, quantity, volatility.",
     ],
-  ])("%j", (wrong, expected) => {
+  ])("$1", (wrong, expected) => {
     expect(message(wrong)).toBe(expected);
   });
 
