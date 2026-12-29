@@ -13,6 +13,7 @@
     "finite-difference",
     "black-scholes"
   ],
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {

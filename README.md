@@ -183,3 +183,7 @@ npm run check
 ```
 
 `check` runs the type check, the tests and the build.
+
+## License
+
+[MIT](LICENSE)
