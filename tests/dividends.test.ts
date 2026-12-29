@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { type VanillaOption, priceOption } from "../src/index.js";
 import { methodFor } from "../src/price.js";
-import { type Inputs, apart } from "./inputs.js";
+import { type Inputs, SLOW, apart } from "./inputs.js";
 import reference from "./reference/dividends.json" with { type: "json" };
 
 const put: VanillaOption = { type: "put", style: "american", strike: 95, expiration: "2027-01-27" };
@@ -12,7 +12,7 @@ const stock: Inputs = { ...base, dividends: [dividend] };
 
 const european = (option: VanillaOption): VanillaOption => ({ ...option, style: "european" });
 
-test("112 options with one or two dividends, priced without a grid or by QuantLib", () => {
+test("112 options with one or two dividends, priced without a grid or by QuantLib", SLOW, () => {
   expect(reference.cases).toHaveLength(112);
   for (const { method, type, style, strike, expiration, price, ...rest } of reference.cases) {
     const option = { type: type as "call" | "put", style: style as "american" | "european", strike, expiration };

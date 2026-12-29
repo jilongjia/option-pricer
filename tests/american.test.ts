@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { type VanillaOption, priceOption } from "../src/index.js";
 import { methodFor } from "../src/price.js";
-import { type Inputs, apart } from "./inputs.js";
+import { type Inputs, SLOW, apart } from "./inputs.js";
 import quantlib from "./reference/american-quantlib.json" with { type: "json" };
 
 const put: VanillaOption = { type: "put", style: "american", strike: 100, expiration: "2027-12-28" };
@@ -18,7 +18,7 @@ describe("QuantLib, 375 options", () => {
     return { option, inputs, answer, payoff, label: JSON.stringify({ ...option, ...inputs }) };
   });
 
-  test("prices", () => {
+  test("prices", SLOW, () => {
     expect(cases).toHaveLength(375);
     const errors = cases.map(({ option, inputs, answer, label }) => {
       const error = Math.abs(methodFor(option, ...apart(inputs)).priceAt(inputs.volatility) - answer.price);
@@ -28,7 +28,7 @@ describe("QuantLib, 375 options", () => {
     expect(errors.filter((error) => error < 0.0001).length).toBeGreaterThan(0.95 * 375);
   });
 
-  test("Greeks and whether to exercise, every third option", () => {
+  test("Greeks and whether to exercise, every third option", SLOW, () => {
     for (const { option, inputs, answer, payoff, label } of cases.filter((_, i) => i % 3 === 0)) {
       const result = priceOption(option, ...apart(inputs));
       const over = answer.price - Math.max(0, payoff);
@@ -103,7 +103,7 @@ describe("exercising now", () => {
   });
 });
 
-test("extreme inputs give finite numbers within bounds", () => {
+test("extreme inputs give finite numbers within bounds", SLOW, () => {
   for (const type of ["call", "put"] as const) {
     for (const strike of [0.01, 50, 101, 1e4]) {
       for (const volatility of [0, 1e-6, 0.01, 10]) {

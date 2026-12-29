@@ -11,3 +11,9 @@ export function apart<T extends Market>({
 }: T): [underlying: Omit<T, keyof Market>, market: Market] {
   return [underlying, { valuationDate, rate }];
 }
+
+/**
+ * For tests that price hundreds of options on a grid. They take a few seconds,
+ * and on a busy computer more than the 5 that a test gets otherwise.
+ */
+export const SLOW = { timeout: 60_000 };
