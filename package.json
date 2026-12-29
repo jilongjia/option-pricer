@@ -13,7 +13,16 @@
     "finite-difference",
     "black-scholes"
   ],
+  "homepage": "https://github.com/jilongjia/optionpricer#readme",
+  "bugs": {
+    "url": "https://github.com/jilongjia/optionpricer/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jilongjia/optionpricer.git"
+  },
   "license": "MIT",
+  "author": "Jilong Jia",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -24,7 +33,8 @@
   },
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=22.12"
