@@ -1,0 +1,56 @@
+# Checks every pushed commit and every pull request: types, tests, the build,
+# and the package as a user gets it. It needs no secrets and publishes nothing.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch supersedes a run still in progress.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Node.js ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      # One version failing says nothing about the other.
+      fail-fast: false
+      matrix:
+        # The oldest version that package.json promises, and the newest with long-term support.
+        node: ["22.12", "lts/*"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Pack it, install it in an empty project and price an option
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/user"
+          cd "$RUNNER_TEMP/user"
+          npm init --yes
+          npm install "$RUNNER_TEMP"/optionpricer-*.tgz
+          cat > try.mjs <<'EOF'
+          import { priceOption } from "optionpricer";
+          const { price } = priceOption(
+            { type: "put", style: "american", strike: 95, expiration: "2027-01-27" },
+            { spot: 100, volatility: 0.3, dividends: [{ exDate: "2027-01-12", amount: 1 }] },
+            { valuationDate: "2026-12-28", rate: 0.04 },
+          );
+          console.log(price);
+          if (price.toFixed(3) !== "1.624") throw new Error("The README says 1.624.");
+          EOF
+          node try.mjs
