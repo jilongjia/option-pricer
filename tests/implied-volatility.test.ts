@@ -8,9 +8,22 @@ const base = { valuationDate: "2026-12-28", spot: 100, rate: 0.04 };
 
 test("it finds the volatility again that QuantLib priced with", () => {
   let found = 0;
-  for (const { type, strike, expiration, volatility, rate, dividendYield, price } of quantlib.cases) {
+  for (const {
+    type,
+    strike,
+    expiration,
+    volatility,
+    rate,
+    dividendYield,
+    price,
+  } of quantlib.cases) {
     const option = { type: type as "call" | "put", style: "european", strike, expiration } as const;
-    const inputs = { valuationDate: quantlib.valuationDate, spot: quantlib.spot, rate, dividendYield };
+    const inputs = {
+      valuationDate: quantlib.valuationDate,
+      spot: quantlib.spot,
+      rate,
+      dividendYield,
+    };
     const label = JSON.stringify({ ...option, volatility, rate, dividendYield });
     const answer = solveImpliedVolatility(option, ...apart(inputs), price);
 
@@ -32,7 +45,10 @@ test("it finds the volatility again that QuantLib priced with", () => {
 test("a volatility already filled in is not used", () => {
   const { price } = priceOption(put, ...apart({ ...base, volatility: 0.3 }));
   expect(solveImpliedVolatility(put, ...apart(base), price)).toBeCloseTo(0.3, 12);
-  expect(solveImpliedVolatility(put, ...apart({ ...base, volatility: 0.7 }), price)).toBeCloseTo(0.3, 12);
+  expect(solveImpliedVolatility(put, ...apart({ ...base, volatility: 0.7 }), price)).toBeCloseTo(
+    0.3,
+    12,
+  );
 });
 
 describe("no answer", () => {
@@ -50,7 +66,9 @@ describe("no answer", () => {
   });
 
   test("on the expiration date", () => {
-    expect(solveImpliedVolatility(put, ...apart({ ...base, valuationDate: "2027-01-27" }), 1)).toBeUndefined();
+    expect(
+      solveImpliedVolatility(put, ...apart({ ...base, valuationDate: "2027-01-27" }), 1),
+    ).toBeUndefined();
   });
 });
 
@@ -65,13 +83,31 @@ describe("options without a formula", () => {
 
   test.each([
     ["an American put", { ...put, style: "american" }, { ...base, volatility: 0.3 }],
-    ["an American put on a stock with a dividend", { ...put, style: "american" }, { ...stock, volatility: 0.3 }],
-    ["a European call on a stock with a dividend", { ...put, type: "call" }, { ...stock, volatility: 0.12 }],
-    ["an American call at 250%", { ...put, type: "call", style: "american" }, { ...stock, volatility: 2.5 }],
-  ] as [string, VanillaOption, typeof base & { volatility: number }][])("%s", (_name, option, inputs) => {
-    const { price } = priceOption(option, ...apart(inputs));
-    expect(solveImpliedVolatility(option, ...apart(inputs), price)).toBeCloseTo(inputs.volatility, 6);
-  });
+    [
+      "an American put on a stock with a dividend",
+      { ...put, style: "american" },
+      { ...stock, volatility: 0.3 },
+    ],
+    [
+      "a European call on a stock with a dividend",
+      { ...put, type: "call" },
+      { ...stock, volatility: 0.12 },
+    ],
+    [
+      "an American call at 250%",
+      { ...put, type: "call", style: "american" },
+      { ...stock, volatility: 2.5 },
+    ],
+  ] as [string, VanillaOption, typeof base & { volatility: number }][])(
+    "%s",
+    (_name, option, inputs) => {
+      const { price } = priceOption(option, ...apart(inputs));
+      expect(solveImpliedVolatility(option, ...apart(inputs), price)).toBeCloseTo(
+        inputs.volatility,
+        6,
+      );
+    },
+  );
 
   test("many volatilities fit a put that is best exercised now", () => {
     const deep: VanillaOption = { ...put, style: "american", strike: 125 };
@@ -85,7 +121,13 @@ describe("options without a formula", () => {
 });
 
 test("a price filled in wrongly is an error, not a missing answer", () => {
-  expect(() => solveImpliedVolatility(put, ...apart(base), -1)).toThrow("marketPrice must not be below 0, but is -1.");
-  expect(() => solveImpliedVolatility(put, ...apart(base), NaN)).toThrow("marketPrice must be a number, but is NaN.");
-  expect(() => solveImpliedVolatility(put, ...apart(base), undefined as never)).toThrow("marketPrice is missing.");
+  expect(() => solveImpliedVolatility(put, ...apart(base), -1)).toThrow(
+    "marketPrice must not be below 0, but is -1.",
+  );
+  expect(() => solveImpliedVolatility(put, ...apart(base), NaN)).toThrow(
+    "marketPrice must be a number, but is NaN.",
+  );
+  expect(() => solveImpliedVolatility(put, ...apart(base), undefined as never)).toThrow(
+    "marketPrice is missing.",
+  );
 });

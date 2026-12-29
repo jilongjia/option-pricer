@@ -87,7 +87,9 @@ export function checkObject(
   for (const [field, given] of Object.entries(value as object)) {
     if (given !== undefined && !Object.hasOwn(fields, field)) {
       const known = Object.keys(fields).join(", ");
-      throw new TypeError(`${name}.${field} is not a known field. The fields of ${name} are ${known}.`);
+      throw new TypeError(
+        `${name}.${field} is not a known field. The fields of ${name} are ${known}.`,
+      );
     }
   }
 }

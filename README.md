@@ -266,11 +266,13 @@ credit, live quotes, backtesting and charts are not.
 
 ## Development
 
-It needs Node.js 22.12 or later. `check` runs the type check, the tests and the
-build.
+It needs Node.js 22.12 or later. `format` lays out the code with Prettier. `check`
+runs the type check, the check of the formatting, the tests and the build. GitHub
+does the same on every push, and also installs the package and tries it.
 
 ```bash
 npm install
+npm run format
 npm run check
 ```
 

@@ -1,8 +1,20 @@
 import { describe, expect, test } from "vitest";
 import * as api from "../src/index.js";
-import { type Market, type Underlying, type VanillaOption, priceOption, priceStrategy, solveImpliedVolatility } from "../src/index.js";
+import {
+  type Market,
+  type Underlying,
+  type VanillaOption,
+  priceOption,
+  priceStrategy,
+  solveImpliedVolatility,
+} from "../src/index.js";
 
-const option: VanillaOption = { type: "put", style: "european", strike: 95, expiration: "2027-01-27" };
+const option: VanillaOption = {
+  type: "put",
+  style: "european",
+  strike: 95,
+  expiration: "2027-01-27",
+};
 const underlying: Underlying = { spot: 100, volatility: 0.3 };
 const market: Market = { valuationDate: "2026-12-28", rate: 0.04 };
 
@@ -21,7 +33,11 @@ function message(changes: { option?: object; underlying?: object; market?: objec
 }
 
 test("only these names are public", () => {
-  expect(Object.keys(api).sort()).toEqual(["priceOption", "priceStrategy", "solveImpliedVolatility"]);
+  expect(Object.keys(api).sort()).toEqual([
+    "priceOption",
+    "priceStrategy",
+    "solveImpliedVolatility",
+  ]);
 });
 
 describe("something missing", () => {
@@ -38,9 +54,13 @@ describe("something missing", () => {
     const optional = "is null. It is optional, so leave it out if there is none.";
     expect(message({ underlying: { spot: null } })).toBe("underlying.spot is missing.");
     expect(message({ underlying: { dividends: null } })).toBe(`underlying.dividends ${optional}`);
-    expect(message({ underlying: { dividendYield: null } })).toBe(`underlying.dividendYield ${optional}`);
+    expect(message({ underlying: { dividendYield: null } })).toBe(
+      `underlying.dividendYield ${optional}`,
+    );
     const leg = { ...option, quantity: 1, volatility: null } as never;
-    expect(() => priceStrategy([leg], underlying, market)).toThrow(`legs[0].volatility ${optional}`);
+    expect(() => priceStrategy([leg], underlying, market)).toThrow(
+      `legs[0].volatility ${optional}`,
+    );
   });
   test("one of the three itself", () => {
     expect(() => priceOption(undefined as never, underlying, market)).toThrow("option is missing.");
@@ -51,34 +71,63 @@ describe("something missing", () => {
 
 describe("something wrong", () => {
   test("text in place of one of the three", () => {
-    expect(() => priceOption("AAPL" as never, underlying, market)).toThrow('option must be an object, but is "AAPL".');
-    expect(() => priceOption(option, "AAPL" as never, market)).toThrow('underlying must be an object, but is "AAPL".');
-    expect(() => priceOption(option, underlying, "2026-12-28" as never)).toThrow('market must be an object, but is "2026-12-28".');
+    expect(() => priceOption("AAPL" as never, underlying, market)).toThrow(
+      'option must be an object, but is "AAPL".',
+    );
+    expect(() => priceOption(option, "AAPL" as never, market)).toThrow(
+      'underlying must be an object, but is "AAPL".',
+    );
+    expect(() => priceOption(option, underlying, "2026-12-28" as never)).toThrow(
+      'market must be an object, but is "2026-12-28".',
+    );
   });
 
   test.each([
     [{ option: { type: "Put" } }, 'option.type must be "call" or "put", but is "Put".'],
-    [{ option: { style: "bermudan" } }, 'option.style must be "american" or "european", but is "bermudan".'],
+    [
+      { option: { style: "bermudan" } },
+      'option.style must be "american" or "european", but is "bermudan".',
+    ],
     [{ option: { strike: 0 } }, "option.strike must be above 0, but is 0."],
     [{ option: { strike: "95" } }, 'option.strike must be a number, but is "95".'],
-    [{ option: { expiration: "2026-12-27" } }, "option.expiration (2026-12-27) is before market.valuationDate (2026-12-28)."],
+    [
+      { option: { expiration: "2026-12-27" } },
+      "option.expiration (2026-12-27) is before market.valuationDate (2026-12-28).",
+    ],
     [{ underlying: { spot: NaN } }, "underlying.spot must be a number, but is NaN."],
     [{ underlying: { spot: -5 } }, "underlying.spot must be above 0, but is -5."],
-    [{ underlying: { volatility: -0.3 } }, "underlying.volatility must not be below 0, but is -0.3."],
-    [{ underlying: { volatility: 30 } }, "underlying.volatility is 30, which means 3000%. Write 30% as 0.3."],
+    [
+      { underlying: { volatility: -0.3 } },
+      "underlying.volatility must not be below 0, but is -0.3.",
+    ],
+    [
+      { underlying: { volatility: 30 } },
+      "underlying.volatility is 30, which means 3000%. Write 30% as 0.3.",
+    ],
     [{ market: { rate: 4 } }, "market.rate is 4, which means 400%. Write 4% as 0.04."],
     [{ market: { rate: -4 } }, "market.rate is -4, which means -400%. Write -4% as -0.04."],
-    [{ underlying: { dividendYield: 1.5 } }, "underlying.dividendYield is 1.5, which means 150%. Write 1.5% as 0.015."],
+    [
+      { underlying: { dividendYield: 1.5 } },
+      "underlying.dividendYield is 1.5, which means 150%. Write 1.5% as 0.015.",
+    ],
   ])("$1", (changes, expected) => {
     expect(message(changes)).toBe(expected);
   });
 
-  test.each(["2027-1-27", "27/01/2027", "2027-02-30", "2027-13-01", "2027-01-27T00:00:00Z", "", new Date("2027-01-27"), 20270127])(
-    "the date %j",
-    (date) => {
-      expect(message({ option: { expiration: date } })).toMatch(/^option\.expiration must be a date written as "YYYY-MM-DD", but is /);
-    },
-  );
+  test.each([
+    "2027-1-27",
+    "27/01/2027",
+    "2027-02-30",
+    "2027-13-01",
+    "2027-01-27T00:00:00Z",
+    "",
+    new Date("2027-01-27"),
+    20270127,
+  ])("the date %j", (date) => {
+    expect(message({ option: { expiration: date } })).toMatch(
+      /^option\.expiration must be a date written as "YYYY-MM-DD", but is /,
+    );
+  });
 });
 
 describe("a field that is not known", () => {
@@ -86,7 +135,10 @@ describe("a field that is not known", () => {
   const ofUnderlying = "The fields of underlying are spot, volatility, dividends, dividendYield.";
   const ofMarket = "The fields of market are valuationDate, rate.";
   test.each([
-    [{ underlying: { dividendYeild: 0.02 } }, `underlying.dividendYeild is not a known field. ${ofUnderlying}`],
+    [
+      { underlying: { dividendYeild: 0.02 } },
+      `underlying.dividendYeild is not a known field. ${ofUnderlying}`,
+    ],
     [{ underlying: { rate: 0.04 } }, `underlying.rate is not a known field. ${ofUnderlying}`],
     [{ market: { spot: 100 } }, `market.spot is not a known field. ${ofMarket}`],
     [{ option: { dividends: [] } }, `option.dividends is not a known field. ${ofOption}`],
@@ -111,15 +163,21 @@ describe("a field that is not known", () => {
 
   test("undefined counts as not given, whatever the field is called", () => {
     const more = { dividendYeild: undefined, dividends: undefined, dividendYield: undefined };
-    expect(priceOption({ ...option, note: undefined } as never, { ...underlying, ...more }, market)).toEqual(
-      priceOption(option, underlying, market),
-    );
+    expect(
+      priceOption({ ...option, note: undefined } as never, { ...underlying, ...more }, market),
+    ).toEqual(priceOption(option, underlying, market));
   });
 
   test("solveImpliedVolatility looks for them too", () => {
-    expect(() => solveImpliedVolatility({ ...option, dividends: [] } as never, underlying, market, 1.8)).toThrow(ofOption);
-    expect(() => solveImpliedVolatility(option, { ...underlying, dividendYeild: 0.02 } as never, market, 1.8)).toThrow(ofUnderlying);
-    expect(() => solveImpliedVolatility(option, underlying, { ...market, spot: 100 } as never, 1.8)).toThrow(ofMarket);
+    expect(() =>
+      solveImpliedVolatility({ ...option, dividends: [] } as never, underlying, market, 1.8),
+    ).toThrow(ofOption);
+    expect(() =>
+      solveImpliedVolatility(option, { ...underlying, dividendYeild: 0.02 } as never, market, 1.8),
+    ).toThrow(ofUnderlying);
+    expect(() =>
+      solveImpliedVolatility(option, underlying, { ...market, spot: 100 } as never, 1.8),
+    ).toThrow(ofMarket);
   });
 
   test("the underlying and the market trading places", () => {
@@ -133,14 +191,22 @@ describe("dividends", () => {
   const within = { exDate: "2027-01-12", amount: 1 };
 
   test("both kinds given", () => {
-    expect(message({ underlying: { dividends: [within], dividendYield: 0.01 } })).toMatch("are both given. Give only one of them.");
+    expect(message({ underlying: { dividends: [within], dividendYield: 0.01 } })).toMatch(
+      "are both given. Give only one of them.",
+    );
   });
 
   test.each([
-    [{ dividends: { exDate: "2027-01-12", amount: 1 } }, "underlying.dividends must be a list of { exDate, amount }."],
+    [
+      { dividends: { exDate: "2027-01-12", amount: 1 } },
+      "underlying.dividends must be a list of { exDate, amount }.",
+    ],
     [{ dividends: [within, { amount: 1 }] }, "underlying.dividends[1].exDate is missing."],
     [{ dividends: [{ exDate: "2027-01-12" }] }, "underlying.dividends[0].amount is missing."],
-    [{ dividends: [{ ...within, amount: -1 }] }, "underlying.dividends[0].amount must not be below 0, but is -1."],
+    [
+      { dividends: [{ ...within, amount: -1 }] },
+      "underlying.dividends[0].amount must not be below 0, but is -1.",
+    ],
   ])("$1", (change, expected) => {
     expect(message({ underlying: change })).toBe(expected);
   });
@@ -158,6 +224,8 @@ describe("dividends", () => {
       { exDate: "2026-12-28", amount: 1 }, // The spot price has dropped already.
       { exDate: "2027-01-28", amount: 1 },
     ];
-    expect(priceOption(option, { ...underlying, dividends }, market)).toEqual(priceOption(option, underlying, market));
+    expect(priceOption(option, { ...underlying, dividends }, market)).toEqual(
+      priceOption(option, underlying, market),
+    );
   });
 });

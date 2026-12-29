@@ -232,7 +232,8 @@ function gridsAround(
     const start = fixed - Math.ceil((fixed - bottom) / spacing) * spacing;
     // The highest prices drop by less than the forward price does, relatively,
     // so the grid gets taller. The limit is for a dividend of nearly the whole price.
-    const size = Math.min(Math.ceil((top - start) / spacing), Math.round((8 * reach) / spacing)) + 1;
+    const size =
+      Math.min(Math.ceil((top - start) / spacing), Math.round((8 * reach) / spacing)) + 1;
     grids.push({ start, spacing, size });
 
     if (i < dividends.length) {

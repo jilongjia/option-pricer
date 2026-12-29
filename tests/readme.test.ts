@@ -6,7 +6,9 @@ import * as api from "../src/index.js";
 
 /** The code blocks in one language. */
 function blocks(language: string): string[] {
-  return [...readme.matchAll(new RegExp(`^\`\`\`${language}\\n([\\s\\S]*?)^\`\`\``, "gm"))].map((found) => found[1]!);
+  return [...readme.matchAll(new RegExp(`^\`\`\`${language}\\n([\\s\\S]*?)^\`\`\``, "gm"))].map(
+    (found) => found[1]!,
+  );
 }
 
 interface Claim {
@@ -27,13 +29,18 @@ function run(example: string): { claims: Claim[]; result: unknown } {
   const code = plain.replace(commented, (line, statement: string, said: string, at: number) => {
     if (statement.startsWith("result.")) return `claim("${statement}", ${statement}, "${said}");`;
     // The end of `const price = ...` or `const { price } = ...`.
-    const name = [...plain.slice(0, at + line.length).matchAll(/^const (?:\{ )?(\w+)/gm)].at(-1)![1]!;
+    const name = [...plain.slice(0, at + line.length).matchAll(/^const (?:\{ )?(\w+)/gm)].at(
+      -1,
+    )![1]!;
     return `${statement}; claim("${name}", ${name}, "${said}");`;
   });
   const claims: Claim[] = [];
   const claim = (name: string, value: unknown, said: string) => claims.push({ name, value, said });
   const body = `"use strict";${code}\nreturn typeof result === "undefined" ? undefined : result;`;
-  const result: unknown = new Function(...Object.keys(api), "claim", body)(...Object.values(api), claim);
+  const result: unknown = new Function(...Object.keys(api), "claim", body)(
+    ...Object.values(api),
+    claim,
+  );
   return { claims, result };
 }
 
@@ -63,7 +70,9 @@ describe("the examples give what their comments say", () => {
 
 test("the table of what comes back is the Quick start's result", () => {
   const section = readme.split("\n## What you get back\n")[1]!.split("\n## ")[0]!;
-  const rows = [...section.matchAll(/^\| `(\w+)` \| `?([^`|]+?)`? \|/gm)].map(([, name, said]) => [name!, said!] as const);
+  const rows = [...section.matchAll(/^\| `(\w+)` \| `?([^`|]+?)`? \|/gm)].map(
+    ([, name, said]) => [name!, said!] as const,
+  );
   const result = run(blocks("ts")[0]!).result as Record<string, unknown>;
   expect(rows.map(([name]) => name)).toEqual(Object.keys(result));
   for (const [name, said] of rows) expect(written(result[name], said), name).toBe(said);
@@ -76,7 +85,9 @@ test("the errors it shows are the ones that come", () => {
   const shown = blocks("text").flatMap((block) => block.trim().split("\n"));
   expect(shown).toHaveLength(2);
   expect(() => api.priceOption(option, underlying, { ...market, rate: 4 })).toThrow(shown[0]!);
-  expect(() => api.priceOption({ ...option, dividends: [] } as never, underlying, market)).toThrow(shown[1]!);
+  expect(() => api.priceOption({ ...option, dividends: [] } as never, underlying, market)).toThrow(
+    shown[1]!,
+  );
 });
 
 test("its way to write today's date gives one that is accepted", () => {

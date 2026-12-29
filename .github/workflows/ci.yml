@@ -1,5 +1,6 @@
-# Checks every pushed commit and every pull request: types, tests, the build,
-# and the package as a user gets it. It needs no secrets and publishes nothing.
+# Checks every pushed commit and every pull request: types, formatting, tests,
+# the build, and the package as a user gets it. It needs no secrets and
+# publishes nothing.
 name: CI
 
 on:
@@ -34,6 +35,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run format:check
       - run: npm test
       - run: npm run build
       - name: Pack it, install it in an empty project and price an option

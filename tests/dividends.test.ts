@@ -15,7 +15,12 @@ const european = (option: VanillaOption): VanillaOption => ({ ...option, style: 
 test("112 options with one or two dividends, priced without a grid or by QuantLib", SLOW, () => {
   expect(reference.cases).toHaveLength(112);
   for (const { method, type, style, strike, expiration, price, ...rest } of reference.cases) {
-    const option = { type: type as "call" | "put", style: style as "american" | "european", strike, expiration };
+    const option = {
+      type: type as "call" | "put",
+      style: style as "american" | "european",
+      strike,
+      expiration,
+    };
     const inputs = { valuationDate: reference.valuationDate, spot: reference.spot, ...rest };
     const error = Math.abs(methodFor(option, ...apart(inputs)).priceAt(rest.volatility) - price);
     expect(error, JSON.stringify({ method, ...option, ...rest })).toBeLessThan(0.0002);
@@ -26,7 +31,9 @@ test("a European call less a put is a share less its dividends and the strike", 
   const later = { exDate: "2027-01-20", amount: 2 };
   const inputs = { ...base, dividends: [dividend, later] };
   const worth = (amount: number, days: number) => amount * Math.exp((-0.04 * days) / 365);
-  const difference = priceOption(european(call), ...apart(inputs)).price - priceOption(european(put), ...apart(inputs)).price;
+  const difference =
+    priceOption(european(call), ...apart(inputs)).price -
+    priceOption(european(put), ...apart(inputs)).price;
   expect(difference).toBeCloseTo(100 - worth(1, 15) - worth(2, 23) - worth(95, 30), 5);
 });
 
@@ -45,13 +52,19 @@ describe("the ex-dividend date", () => {
 
   test("on the expiration date, an American call is worth about one that ends the day before", () => {
     const { price } = priceOption(call, ...apart(large("2027-01-27")));
-    expect(price).toBeGreaterThan(priceOption({ ...call, expiration: "2027-01-26" }, ...apart(base)).price - 0.0001);
+    expect(price).toBeGreaterThan(
+      priceOption({ ...call, expiration: "2027-01-26" }, ...apart(base)).price - 0.0001,
+    );
     expect(price).toBeLessThan(priceOption(call, ...apart(base)).price);
   });
 
   test("tomorrow, today is the last chance to exercise a call before it", () => {
     const inputs = { ...large("2026-12-29"), spot: 110 };
-    expect(priceOption({ ...call, strike: 90 }, ...apart(inputs))).toMatchObject({ price: 20, delta: 1, exerciseNow: true });
+    expect(priceOption({ ...call, strike: 90 }, ...apart(inputs))).toMatchObject({
+      price: 20,
+      delta: 1,
+      exerciseNow: true,
+    });
     expect(priceOption({ ...put, strike: 130 }, ...apart(inputs)).exerciseNow).toBe(false);
   });
 
@@ -86,38 +99,59 @@ describe("the ex-dividend date", () => {
   });
 
   test("today, the price has dropped already", () => {
-    expect(priceOption(put, ...apart(large("2026-12-28")))).toEqual(priceOption(put, ...apart(base)));
+    expect(priceOption(put, ...apart(large("2026-12-28")))).toEqual(
+      priceOption(put, ...apart(base)),
+    );
   });
 });
 
 test("the order of the list does not matter, nor does splitting a dividend", () => {
   const later = { exDate: "2027-01-20", amount: 2 };
-  const price = (dividends: Inputs["dividends"]) => priceOption(put, ...apart({ ...base, dividends })).price;
+  const price = (dividends: Inputs["dividends"]) =>
+    priceOption(put, ...apart({ ...base, dividends })).price;
   expect(price([later, dividend])).toBe(price([dividend, later]));
-  expect(price([dividend, { ...later, amount: 0.5 }, { ...later, amount: 1.5 }])).toBeCloseTo(price([dividend, later]), 5);
+  expect(price([dividend, { ...later, amount: 0.5 }, { ...later, amount: 1.5 }])).toBeCloseTo(
+    price([dividend, later]),
+    5,
+  );
 });
 
 test("dividends that take away nearly the whole price", () => {
-  const dividends = [{ exDate: "2026-12-29", amount: 90 }, { exDate: "2026-12-30", amount: 9 }];
+  const dividends = [
+    { exDate: "2026-12-29", amount: 90 },
+    { exDate: "2026-12-30", amount: 9 },
+  ];
   const option: VanillaOption = { ...put, strike: 100, expiration: "2027-01-04" };
-  const { price, delta } = priceOption(option, ...apart({ ...base, rate: 0, volatility: 0.01, dividends }));
+  const { price, delta } = priceOption(
+    option,
+    ...apart({ ...base, rate: 0, volatility: 0.01, dividends }),
+  );
   expect(price).toBeCloseTo(99, 2);
   expect(delta).toBeCloseTo(-1, 2);
 });
 
 test("the Greeks say what the price does", () => {
   const result = priceOption(put, ...apart(stock));
-  const price = (change: Partial<Inputs>) => priceOption(put, ...apart({ ...stock, ...change })).price;
+  const price = (change: Partial<Inputs>) =>
+    priceOption(put, ...apart({ ...stock, ...change })).price;
   expect((price({ spot: 100.1 }) - price({ spot: 99.9 })) / 0.2).toBeCloseTo(result.delta, 4);
-  expect(price({ spot: 101 }) - 2 * result.price + price({ spot: 99 })).toBeCloseTo(result.gamma, 3);
+  expect(price({ spot: 101 }) - 2 * result.price + price({ spot: 99 })).toBeCloseTo(
+    result.gamma,
+    3,
+  );
   expect(price({ volatility: 0.305 }) - price({ volatility: 0.295 })).toBeCloseTo(result.vega, 4);
   expect(price({ rate: 0.045 }) - price({ rate: 0.035 })).toBeCloseTo(result.rho, 4);
-  expect((price({ valuationDate: "2026-12-29" }) - price({ valuationDate: "2026-12-27" })) / 2).toBeCloseTo(result.theta, 3);
+  expect(
+    (price({ valuationDate: "2026-12-29" }) - price({ valuationDate: "2026-12-27" })) / 2,
+  ).toBeCloseTo(result.theta, 3);
 });
 
 test("the price runs smoothly over volatility, also where exercising before a dividend starts to pay", () => {
   const option: VanillaOption = { ...call, strike: 80, expiration: "2029-12-27" };
-  const { priceAt } = methodFor(option, ...apart({ ...base, dividends: [{ exDate: "2028-02-01", amount: 25 }] }));
+  const { priceAt } = methodFor(
+    option,
+    ...apart({ ...base, dividends: [{ exDate: "2028-02-01", amount: 25 }] }),
+  );
   const p = Array.from({ length: 24 }, (_, k) => priceAt(0.3 + k * 0.0005));
   for (let k = 2; k < 22; k++) {
     const ripple = p[k - 2]! - 4 * p[k - 1]! + 6 * p[k]! - 4 * p[k + 1]! + p[k + 2]!;
@@ -127,7 +161,10 @@ test("the price runs smoothly over volatility, also where exercising before a di
 
 test("without volatility the best day to exercise a put is right after the dividend", () => {
   const discount = Math.exp((-0.04 * 15) / 365);
-  const { price, delta } = priceOption({ ...put, strike: 101 }, ...apart({ ...stock, volatility: 0 }));
+  const { price, delta } = priceOption(
+    { ...put, strike: 101 },
+    ...apart({ ...stock, volatility: 0 }),
+  );
   expect(price).toBeCloseTo(101 * discount - 100 + discount, 6);
   expect(delta).toBeCloseTo(-1, 6);
 });

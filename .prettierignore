@@ -1,0 +1,4 @@
+# Written by scripts, one answer to a line.
+tests/reference/*.json
+# Prettier pads every cell of a table to the widest one.
+*.md
