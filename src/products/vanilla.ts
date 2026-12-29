@@ -1,4 +1,4 @@
-import { checkObject, checkOneOf, checkPositive } from "../checks.js";
+import { type Fields, checkObject, checkOneOf, checkPositive } from "../checks.js";
 import { dayNumber } from "../dates/index.js";
 
 export type OptionType = "call" | "put";
@@ -16,10 +16,22 @@ export interface VanillaOption {
   readonly expiration: string;
 }
 
-export function checkVanillaOption(option: VanillaOption): void {
-  checkObject("option", option);
-  checkOneOf("option.type", option.type, ["call", "put"]);
-  checkOneOf("option.style", option.style, ["american", "european"]);
-  checkPositive("option.strike", option.strike);
-  dayNumber("option.expiration", option.expiration);
+export const VANILLA_FIELDS: Fields<VanillaOption> = {
+  type: true,
+  style: true,
+  strike: true,
+  expiration: true,
+};
+
+/** `name` is what the option is called in messages, and `fields` are those it may have. */
+export function checkVanillaOption(
+  option: VanillaOption,
+  name = "option",
+  fields: Fields<VanillaOption> = VANILLA_FIELDS,
+): void {
+  checkObject(name, option, fields);
+  checkOneOf(`${name}.type`, option.type, ["call", "put"]);
+  checkOneOf(`${name}.style`, option.style, ["american", "european"]);
+  checkPositive(`${name}.strike`, option.strike);
+  dayNumber(`${name}.expiration`, option.expiration);
 }

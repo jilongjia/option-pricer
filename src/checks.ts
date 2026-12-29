@@ -60,10 +60,28 @@ export function checkOneOf<T extends string>(
   }
 }
 
-export function checkObject(name: string, value: unknown): asserts value is object {
+/** The fields that `T` has, the optional ones too. The compiler asks for every one of them. */
+export type Fields<T> = Readonly<Record<keyof T, true>>;
+
+/**
+ * An object with no other fields than these. A field that is misspelled or in
+ * the wrong place would have no effect, and the price would be wrong without a
+ * word. One that is `undefined` counts as not given.
+ */
+export function checkObject(
+  name: string,
+  value: unknown,
+  fields: Readonly<Record<string, true>>,
+): asserts value is object {
   checkGiven(name, value);
   if (typeof value !== "object") {
     throw new TypeError(`${name} must be an object, but is ${show(value)}.`);
+  }
+  for (const [field, given] of Object.entries(value as object)) {
+    if (given !== undefined && !Object.hasOwn(fields, field)) {
+      const known = Object.keys(fields).join(", ");
+      throw new TypeError(`${name}.${field} is not a known field. The fields of ${name} are ${known}.`);
+    }
   }
 }
 

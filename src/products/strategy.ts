@@ -1,8 +1,38 @@
+import { type Fields, checkGiven, checkNumber } from "../checks.js";
+import { VANILLA_FIELDS, type VanillaOption, checkVanillaOption } from "./vanilla.js";
+
 /**
- * A strategy: several options held together, each bought or sold in some
- * quantity, such as the four legs of an iron condor. Its price and Greeks are
- * the sums over its legs, and each leg may have a volatility of its own.
+ * One leg of a strategy: an option, and how many of it are held.
  *
- * There is no separate function for each named strategy.
+ * A strategy is a list of these, such as the four legs of an iron condor. There
+ * is no separate function for each named strategy.
  */
-export {};
+export interface StrategyLeg extends VanillaOption {
+  /** How many options: above 0 for bought, below 0 for sold. */
+  readonly quantity: number;
+  /**
+   * The volatility of this leg, as a decimal: 0.3 is 30%. Without it, the one
+   * of the underlying is taken. Options with different strikes or expirations
+   * usually have different volatilities.
+   */
+  readonly volatility?: number | undefined;
+}
+
+const LEG_FIELDS: Fields<StrategyLeg> = { ...VANILLA_FIELDS, quantity: true, volatility: true };
+
+export function checkStrategy(legs: readonly StrategyLeg[]): void {
+  checkGiven("legs", legs);
+  if (!Array.isArray(legs) || legs.length === 0) {
+    throw new TypeError("legs must be a list of at least one option with its quantity.");
+  }
+  legs.forEach((leg: StrategyLeg, index) => {
+    const name = `legs[${index}]`;
+    checkVanillaOption(leg, name, LEG_FIELDS);
+    checkNumber(`${name}.quantity`, leg.quantity);
+    if (leg.quantity === 0) {
+      throw new RangeError(
+        `${name}.quantity must not be 0. It is above 0 for options bought and below 0 for options sold.`,
+      );
+    }
+  });
+}

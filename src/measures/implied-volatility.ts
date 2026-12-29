@@ -1,12 +1,13 @@
 import { MAX_VOLATILITY, checkNotNegative } from "../checks.js";
-import type { MarketWithoutVolatility } from "../market/index.js";
+import type { Market } from "../market/index.js";
 import { findRoot } from "../math/index.js";
 import { methodFor } from "../price.js";
 import type { VanillaOption } from "../products/index.js";
+import type { UnderlyingWithoutVolatility } from "../underlying/index.js";
 
 /**
  * The volatility at which the option is worth `marketPrice`, as a decimal: 0.3
- * is 30%. `marketPrice` is per share. A volatility in `market` is not used.
+ * is 30%. `marketPrice` is per share. A volatility in `underlying` is not used.
  *
  * It gives `undefined` when no single volatility fits the price:
  * - the price is below what the option is worth without any volatility,
@@ -18,15 +19,16 @@ import type { VanillaOption } from "../products/index.js";
  */
 export function solveImpliedVolatility(
   option: VanillaOption,
-  market: MarketWithoutVolatility,
+  underlying: UnderlyingWithoutVolatility,
+  market: Market,
   marketPrice: number,
 ): number | undefined {
-  const { priceAt, precision } = methodFor(option, market);
+  const { priceAt, precision } = methodFor(option, underlying, market);
   checkNotNegative("marketPrice", marketPrice);
 
   // What is left of a price this close to the lowest possible one is mostly
   // error, and so would the volatility be.
-  const margin = precision * Math.max(market.spot, option.strike);
+  const margin = precision * Math.max(underlying.spot, option.strike);
   const excess = (volatility: number) => priceAt(volatility) - marketPrice;
   if (excess(0) > -margin) return undefined;
 

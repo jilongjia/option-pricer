@@ -5,15 +5,22 @@ import {
   blackScholes,
   finiteDifferences,
 } from "./engines/index.js";
+import { type Market, checkMarket } from "./market/index.js";
+import { vegaAndRho } from "./measures/sensitivities.js";
 import {
-  type Market,
-  type MarketWithoutVolatility,
-  checkMarket,
+  type OptionType,
+  type StrategyLeg,
+  type VanillaOption,
+  checkStrategy,
+  checkVanillaOption,
+} from "./products/index.js";
+import {
+  type Underlying,
+  type UnderlyingWithoutVolatility,
+  checkUnderlying,
   checkVolatility,
   dividendsWithin,
-} from "./market/index.js";
-import { vegaAndRho } from "./measures/sensitivities.js";
-import { type OptionType, type VanillaOption, checkVanillaOption } from "./products/index.js";
+} from "./underlying/index.js";
 
 /** What an option is worth to its buyer, per share, and how that changes. */
 export interface OptionResult {
@@ -38,10 +45,72 @@ export interface OptionResult {
  * The Greeks are slopes at the present point, so each is a close estimate of
  * the change it describes, not the exact change.
  */
-export function priceOption(option: VanillaOption, market: Market): OptionResult {
-  const method = methodFor(option, market);
-  checkVolatility(market.volatility);
-  const value = method.valueAt(market.volatility);
+export function priceOption(
+  option: VanillaOption,
+  underlying: Underlying,
+  market: Market,
+): OptionResult {
+  const method = methodFor(option, underlying, market);
+  checkVolatility(underlying.volatility);
+  return resultAt(method, underlying.volatility);
+}
+
+/**
+ * What a strategy is worth to whoever holds it, and how that changes: the sums
+ * over its legs, each times its quantity. Below 0, the price is money received
+ * for setting the strategy up.
+ */
+export interface StrategyResult extends Omit<OptionResult, "exerciseNow"> {
+  /**
+   * Each leg by itself, in the order given, as `priceOption` gives it: for the
+   * buyer of one option, whatever the quantity is.
+   */
+  readonly legs: readonly OptionResult[];
+}
+
+/**
+ * The price and Greeks of several options held together. Each leg is priced by
+ * itself, with its own volatility if it has one, and exercised by itself.
+ */
+export function priceStrategy(
+  legs: readonly StrategyLeg[],
+  underlying: UnderlyingWithoutVolatility,
+  market: Market,
+): StrategyResult {
+  checkStrategy(legs);
+  const results = legs.map((leg, index) => {
+    const name = `legs[${index}]`;
+    const { quantity, volatility, ...option } = leg;
+    const method = methodFor(option, underlying, market, name);
+    if (volatility !== undefined) {
+      checkVolatility(volatility, `${name}.volatility`);
+      return resultAt(method, volatility);
+    }
+    if (underlying.volatility === undefined) {
+      throw new TypeError(
+        `${name}.volatility is missing, and there is no underlying.volatility either.`,
+      );
+    }
+    checkVolatility(underlying.volatility);
+    return resultAt(method, underlying.volatility);
+  });
+
+  const total = (name: Exclude<keyof OptionResult, "exerciseNow">) =>
+    legs.reduce((sum, { quantity }, index) => sum + quantity * results[index]![name], 0);
+  return {
+    price: total("price"),
+    delta: total("delta"),
+    gamma: total("gamma"),
+    theta: total("theta"),
+    vega: total("vega"),
+    rho: total("rho"),
+    legs: results,
+  };
+}
+
+/** The method's answer in the units that users see. */
+function resultAt(method: Method, volatility: number): OptionResult {
+  const value = method.valueAt(volatility);
   return {
     price: value.price,
     // Adding 0 turns -0 into 0.
@@ -54,7 +123,7 @@ export function priceOption(option: VanillaOption, market: Market): OptionResult
   };
 }
 
-/** A way to price one option in one market, with only the volatility left open. */
+/** A way to price one option, with only the volatility left open. */
 export interface Method {
   readonly priceAt: (volatility: number) => number;
   readonly valueAt: (volatility: number) => Valuation & { readonly exerciseNow: boolean };
@@ -63,24 +132,31 @@ export interface Method {
 }
 
 /**
- * Checks the option and the market and picks the method: the formula where
+ * Checks what was filled in and picks the method: the formula where
  * there is one, because it is exact and fast, and finite differences otherwise.
+ * `name` is what the option is called in messages.
  */
-export function methodFor(option: VanillaOption, market: MarketWithoutVolatility): Method {
-  checkVanillaOption(option);
+export function methodFor(
+  option: VanillaOption,
+  underlying: UnderlyingWithoutVolatility,
+  market: Market,
+  name = "option",
+): Method {
+  checkVanillaOption(option, name);
+  checkUnderlying(underlying);
   checkMarket(market);
 
   const valuationDay = dayNumber("market.valuationDate", market.valuationDate);
-  const expirationDay = dayNumber("option.expiration", option.expiration);
+  const expirationDay = dayNumber(`${name}.expiration`, option.expiration);
   if (expirationDay < valuationDay) {
     throw new RangeError(
-      `option.expiration (${option.expiration}) is before market.valuationDate (${market.valuationDate}).`,
+      `${name}.expiration (${option.expiration}) is before market.valuationDate (${market.valuationDate}).`,
     );
   }
 
-  const dividends = dividendsWithin(market.dividends ?? [], valuationDay, expirationDay).map(
+  const dividends = dividendsWithin(underlying.dividends ?? [], valuationDay, expirationDay).map(
     ({ exDate, amount }) => {
-      const exDay = dayNumber("market.dividends", exDate);
+      const exDay = dayNumber("underlying.dividends", exDate);
       return {
         time: yearsBetween(valuationDay, exDay),
         // Whoever holds the share on the day before the ex-date gets the dividend.
@@ -93,9 +169,9 @@ export function methodFor(option: VanillaOption, market: MarketWithoutVolatility
     (sum, { time, amount }) => sum + amount * Math.exp(-market.rate * time),
     0,
   );
-  if (worthToday >= market.spot) {
+  if (worthToday >= underlying.spot) {
     throw new RangeError(
-      `market.dividends until option.expiration add up to more than market.spot (${market.spot}). They are cash per share.`,
+      `underlying.dividends until ${name}.expiration add up to more than underlying.spot (${underlying.spot}). They are cash per share.`,
     );
   }
 
@@ -103,9 +179,9 @@ export function methodFor(option: VanillaOption, market: MarketWithoutVolatility
     type: option.type,
     strike: option.strike,
     time: yearsBetween(valuationDay, expirationDay),
-    spot: market.spot,
+    spot: underlying.spot,
     rate: market.rate,
-    dividendYield: market.dividendYield ?? 0,
+    dividendYield: underlying.dividendYield ?? 0,
   };
   const american = option.style === "american";
   const earlyExercise = american && canPayToExerciseEarly({ ...inputs, dividends });
