@@ -1,6 +1,6 @@
 {
   "name": "optionpricer",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Option pricing in TypeScript for options on stocks and stock indices: early exercise, dated cash dividends, Greeks and implied volatility.",
   "keywords": [
