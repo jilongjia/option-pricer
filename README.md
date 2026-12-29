@@ -1,11 +1,30 @@
 # optionpricer
 
-Option pricing in TypeScript, for options on stocks and stock indices.
+Prices options on stocks and stock indices, in TypeScript and JavaScript.
 
-> **Early days.** It prices calls and puts, American and European, with dividends,
-> one by one or as a strategy. It is not on npm yet, and names may still change.
+- **American and European** calls and puts, with early exercise.
+- **Cash dividends on their dates**, or an average yield for an index.
+- **Greeks** in the units that brokers show, and whether to exercise now.
+- **Strategies** of several options, such as an iron condor.
+- **Implied volatility** from a market price.
 
-## Price an option
+It has no dependencies and needs nothing that only Node.js has. Its prices are
+[checked](#how-it-is-checked) against more than 800 answers from QuantLib, a widely
+used open-source pricing library, and against other sources.
+
+> **Early days.** It is not on npm yet, so it cannot be installed from there, and
+> names may still change.
+
+## Quick start
+
+Once it is on npm (in Node.js, it needs version 22.12 or later):
+
+```bash
+npm install optionpricer
+```
+
+A put with strike 95 and 30 days left, on a stock at 100 that pays a dividend of 1
+on the way:
 
 ```ts
 import { priceOption } from "optionpricer";
@@ -18,60 +37,94 @@ const result = priceOption(
   // The market: the day, and the interest rate
   { valuationDate: "2026-12-28", rate: 0.04 },
 );
+
+result.price; // 1.624
+result.delta; // -0.290
+result.exerciseNow; // false
 ```
 
-| Result | Example | What it says |
+## The three functions
+
+| Function | You give | You get |
+| --- | --- | --- |
+| [`priceOption`](#what-you-get-back) | An option, the underlying, the market | Its price, its Greeks, and whether to exercise now |
+| [`priceStrategy`](#price-a-strategy) | A list of options, the underlying, the market | The same for all of them together, and for each one |
+| [`solveImpliedVolatility`](#find-the-implied-volatility) | An option, the underlying, the market, a market price | The volatility that gives that price |
+
+Each works by itself. If you do not know the volatility, find it with the third
+and fill it in for the other two.
+
+## What to fill in
+
+**The option**
+
+| Field | |
+| --- | --- |
+| `type` | `"call"` or `"put"` |
+| `style` | `"american"`, which can be exercised on any day, or `"european"`, only on the last. Options on single US stocks are American; many on indices are European |
+| `strike` | The strike price |
+| `expiration` | The last day of the option |
+
+**The underlying**
+
+| Field | |
+| --- | --- |
+| `spot` | The price of the stock now, or the level of the index |
+| `volatility` | Yearly volatility: `0.3` for 30% |
+| `dividends` | Optional, for a stock: a list of `{ exDate, amount }`, with the ex-dividend date (not the payment date) and the cash per share |
+| `dividendYield` | Optional, for an index: the average yearly dividend yield, `0.015` for 1.5% |
+
+**The market**
+
+| Field | |
+| --- | --- |
+| `valuationDate` | The day to value the option on, usually today |
+| `rate` | Yearly risk-free interest rate: `0.04` for 4%. Usually the yield of government debt that ends at about the same time as the option |
+
+- **Percentages are decimals.** 4% is `0.04`, not `4`. `rate` and `dividendYield` are
+  continuously compounded; `Math.log(1 + 0.04)` turns 4% a year into that. The
+  difference is small.
+- **Dates are text**, `"YYYY-MM-DD"`.
+- **Without dividends filled in, none are assumed.** If the stock does pay one
+  before the expiration, the price is off. Fill in `dividends` or
+  `dividendYield`, not both.
+- **One list of dividends serves all expirations.** Those after the expiration, or
+  on or before the valuation date, are left out. Later ones that the company has
+  not announced yet are for you to estimate.
+
+A mistake throws an error that says what is wrong and where. So does a field that
+is not in these tables, as it is usually misspelled or in the wrong place:
+
+```text
+market.rate is 4, which means 400%. Write 4% as 0.04.
+option.dividends is not a known field. The fields of option are type, style, strike, expiration.
+```
+
+## What you get back
+
+For the put above:
+
+| Field | Value | What it says |
 | --- | ---: | --- |
 | `price` | 1.624 | What the option is worth |
-| `delta` | -0.290 | Change of the price when the spot price rises by 1 |
-| `gamma` | 0.040 | Change of delta when the spot price rises by 1 |
+| `delta` | -0.290 | Change of the price when the stock rises by 1 |
+| `gamma` | 0.040 | Change of delta when the stock rises by 1 |
 | `theta` | -0.046 | Change of the price when one calendar day passes |
 | `vega` | 0.098 | Change of the price when volatility rises by 1 percentage point |
 | `rho` | -0.022 | Change of the price when the rate rises by 1 percentage point |
 | `exerciseNow` | `false` | Whether exercising now is worth at least as much as keeping the option. Always `false` for European options |
 
-Everything is for the buyer and per share. A contract is usually 100 shares, so
-multiply by 100; for an option you sold, change the sign. The numbers are not
-rounded.
-
-## What to fill in
-
-| The option | |
-| --- | --- |
-| `type` | `"call"` or `"put"` |
-| `style` | `"american"` or `"european"`. Options on single US stocks are American; many on indices are European |
-| `strike` | The strike price |
-| `expiration` | The last day of the option |
-
-| The underlying | |
-| --- | --- |
-| `spot` | The price of the stock, or the level of the index |
-| `volatility` | Yearly volatility, `0.3` for 30% |
-| `dividendYield` | For an index: average yearly dividend yield, `0.015` for 1.5%. Optional |
-| `dividends` | For a stock: a list of `{ exDate, amount }`, with the ex-dividend date and the cash per share. Optional |
-
-| The market | |
-| --- | --- |
-| `valuationDate` | The day to value the option on |
-| `rate` | Yearly risk-free rate, `0.04` for 4% |
-
-- **Dates** are text, `"YYYY-MM-DD"`, and stand for whole days. An option is
-  therefore worth only its payoff on its expiration date.
-- **With no dividends filled in, none are assumed.** For a stock or index that
-  pays them, the price is then off.
-- **On an ex-dividend date the share price drops by the dividend.** The day before
-  is the last chance to exercise ahead of it. Theta leaves the drop out, or it
-  would jump the day before. Dividends outside the option's life are ignored, so
-  one list serves many expirations; those not announced yet are for you to estimate.
-- `rate` and `dividendYield` are continuously compounded, and a year has 365 days.
-- Something missing or impossible throws an error that names the field. So does a
-  field that is not in these tables, because it is usually misspelled or in the
-  wrong place. Leave out things of your own, such as a ticker symbol.
+- **Per share.** A contract is usually 100 shares, so multiply by 100.
+- **For the buyer.** For an option you sold, change the sign.
+- **Not rounded.** The numbers above are, to fit.
+- **`exerciseNow` is about the valuation date only.** For a call on a stock that
+  pays dividends, look again on the day before each ex-dividend date: that is the
+  last chance to exercise ahead of the dividend, and often the only day it pays.
 
 ## Price a strategy
 
-Several options held together, such as an iron condor. List its legs, each an
-option with a `quantity`: above 0 for options you buy, below 0 for options you sell.
+List the options, called legs, each with a `quantity`: above 0 for those you buy,
+below 0 for those you sell. This is an iron condor:
 
 ```ts
 import { priceStrategy } from "optionpricer";
@@ -89,48 +142,71 @@ const result = priceStrategy(
 );
 
 result.price; // -1.906: you receive 1.906 per share
-result.theta; // 0.038: you gain that much per day
+result.theta; // 0.038: you gain about that much per day
 result.legs[1].price; // 1.821: the put with strike 95, by itself
 ```
 
-- `price`, `delta`, `gamma`, `theta`, `vega` and `rho` are the sums over the legs,
-  each times its quantity. A price below 0 is money you receive.
-- `legs` has each leg by itself, as `priceOption` gives it: for the buyer of one
-  option. That is also where `exerciseNow` is, because each leg is exercised by
-  itself. For an option you sold, it says whether its buyer does well to exercise.
-- `volatility` can differ from leg to leg, as it does in practice. A leg without
+- **The total** is in `price`, `delta`, `gamma`, `theta`, `vega` and `rho`: the sums
+  over the legs, each times its quantity. A price below 0 is money you receive.
+  They are per share here too: if the quantities are contracts, multiply by 100.
+- **Each leg by itself** is in `legs`, as `priceOption` gives it: for the buyer of
+  one option. `exerciseNow` is only there, as each leg is exercised by itself. For
+  one you sold, it says whether its buyer does well to exercise.
+- **Volatility** can differ from leg to leg, as it does in practice. A leg without
   one takes the `volatility` of the underlying.
-- The legs may have different expirations. All are on the same stock or index.
-- A leg is always an option. For a covered call, add the share yourself: `spot` to
+- **Expirations** may differ too, but all legs are on the same stock or index.
+- **Shares cannot be a leg.** For a covered call, add the share yourself: `spot` to
   the price and 1 to delta.
 
-## Implied volatility
+## Find the implied volatility
 
-The other way round: the volatility at which the option is worth what the market
-pays for it.
+The spot price and the rate can be looked up; the volatility cannot. This finds
+the one at which the option is worth what the market pays for it, here 1.80:
 
 ```ts
 import { solveImpliedVolatility } from "optionpricer";
 
-const volatility = solveImpliedVolatility(option, underlying, market, 1.8); // 0.318
+const volatility = solveImpliedVolatility(
+  { type: "put", style: "american", strike: 95, expiration: "2027-01-27" },
+  { spot: 100, dividends: [{ exDate: "2027-01-12", amount: 1 }] },
+  { valuationDate: "2026-12-28", rate: 0.04 },
+  1.8,
+); // 0.318, which is 31.8%
 ```
 
-The first three are the same as above; the underlying needs no `volatility`, and
-one that is there is not used. The price is per share, and best taken halfway
-between bid and ask, as the last trade may be old.
+The price is per share. Halfway between bid and ask is best, as the last trade may
+be old. A `volatility` in the underlying is not needed, and not used.
 
-It gives `undefined` when no single volatility fits: the price is lower than the
-option can be worth, so close to that lowest price that many volatilities fit, or
-higher than it is worth at 1000%. The second is common for American puts deep in
-the money, which are worth exactly what exercising them pays.
+It gives `undefined` when no single volatility fits:
 
-## Methods
+- The price is lower than the option can be worth, whatever the volatility is.
+- The price is higher than the option is worth at a volatility of 1000%.
+- Many volatilities fit. That is common for American puts deep in the money, which
+  are worth exactly what exercising them pays.
 
-A formula (Black-Scholes-Merton) prices European options, and American ones that
-are never worth exercising early, such as calls on a stock without dividends.
-Everything else is priced by finite differences: from expiration back to today,
-on a grid of share prices. That takes tens of milliseconds for one option instead
-of a few thousandths.
+## Good to know
+
+- **These are prices of a model**, which takes one volatility until the
+  expiration. The market may pay something else. None of this is investment advice.
+- **Time is counted in whole calendar days**, 365 to a year. In the last days that is
+  coarse: with one day left, the price can be off by a tenth or more. On the
+  expiration date itself, an option is worth only what exercising it pays.
+- **On an ex-dividend date the share price drops by the dividend.** Theta does not
+  count that drop. The day before, it says how the price changes if the share opens
+  lower by the dividend, as expected, and not if it stays where it is.
+- **The Greeks are slopes**: close estimates of the change they describe, not the
+  exact change.
+
+## How it works
+
+You do not choose a method; it takes the fastest one that is right for the option.
+
+| Options | Method | Time for one |
+| --- | --- | --- |
+| European without cash dividends, and American ones never worth exercising early, such as calls on a stock without dividends | The Black-Scholes-Merton formula | About a hundredth of a millisecond |
+| All others | Finite differences: from the expiration back to today, on a grid of share prices | Tens of milliseconds |
+
+With finite differences, an implied volatility takes about twice as long.
 
 ## How it is checked
 
@@ -138,27 +214,35 @@ of a few thousandths.
 | --- | ---: | ---: |
 | QuantLib, European | 450 | below 0.0000000001 |
 | QuantLib, American without cash dividends | 375 | below 0.001, and below 0.0001 for 95% of them |
-| Integration without a grid, or QuantLib, with cash dividends | 112 | below 0.0002 |
+| With cash dividends: a second method written for this check (104), and QuantLib (8) | 112 | below 0.0002 |
 
-- The share price is 100 in all of them, so 0.001 is a tenth of a cent.
+- The share price is 100 in all of them, so 0.001 is a tenth of a cent on a $100
+  stock.
 - The Greeks are compared with QuantLib's too, and with prices worked out again
   with one input moved.
 - Strategies are compared with the sums of QuantLib's prices, and with combinations
   whose worth is known without a model, such as a box spread.
-- Examples from the textbooks of Hull and Haug, as quoted by another package.
+- Six examples from the textbooks of Hull and Haug give the printed answers. They
+  were taken from the documentation of the npm package options-greeks, not from the
+  books themselves.
 
+This shows that the model is worked out right, not that the market agrees with it.
 The answers and where they are from are in [`tests/reference`](tests/reference).
 
-## Planned
+## Scope
 
-| | |
-| --- | --- |
-| Products | Digital and barrier options |
+Digital and barrier options are planned. Options on interest rates, currencies and
+credit, live quotes, backtesting and charts are not.
 
-Interest-rate, currency and credit products, live quotes, backtesting and charts
-are outside its scope.
+## Development
 
-## Layout
+It needs Node.js 22.12 or later. `check` runs the type check, the tests and the
+build.
+
+```bash
+npm install
+npm run check
+```
 
 | Where | What is in it |
 | --- | --- |
@@ -167,22 +251,11 @@ are outside its scope.
 | `src/underlying` | The stock or index: spot price, volatility, dividends |
 | `src/market` | The valuation date and the interest rate |
 | `src/engines` | The pricing methods, one folder each |
-| `src/measures` | Implied volatility, early exercise, and the Greeks a method does not give itself |
+| `src/measures` | Implied volatility, and the Greeks a method does not give itself |
 | `src/dates` | From calendar dates to time in years |
 | `src/math` | Mathematics shared by the other parts |
 | `src/checks.ts` | Checks on what was filled in |
 | `tests/reference` | Answers from other sources that the prices are checked against |
-
-## Development
-
-It needs Node.js 22.12 or later.
-
-```bash
-npm install
-npm run check
-```
-
-`check` runs the type check, the tests and the build.
 
 ## License
 
