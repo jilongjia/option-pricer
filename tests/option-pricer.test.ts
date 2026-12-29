@@ -107,43 +107,51 @@ describe("the prices are those that each spot price gets by itself", () => {
   });
 
   test("whatever the option is: 100 of them, drawn at random", SLOW, () => {
-    const random = randomFrom(2026);
-    const spread = (low: number, high: number) => low * (high / low) ** random();
-    const dayAfter = (days: number) =>
-      new Date(Date.UTC(2026, 11, 28 + days)).toISOString().slice(0, 10);
-    for (let i = 0; i < 100; i++) {
-      const days = Math.ceil(spread(1, 1100));
-      const option: VanillaOption = {
-        type: random() < 0.5 ? "put" : "call",
-        style: random() < 0.8 ? "american" : "european",
-        strike: 100,
-        expiration: dayAfter(days),
-      };
-      // Ordinary dividends, very large ones, a yield or nothing.
-      const kind = random();
-      const [low, high] = random() < 0.7 ? [0.05, 3] : [3, 25];
-      const dividends = Array.from({ length: Math.ceil(random() * 6) }, () => ({
-        exDate: dayAfter(1 + Math.floor(random() * days)),
-        amount: spread(low!, high!),
-      }));
-      const inputs = {
-        volatility: spread(0.05, 1.5),
-        ...(kind < 0.6
-          ? { dividends }
-          : kind < 0.9
-            ? { dividendYield: random() * 0.09 - 0.01 }
-            : {}),
-      };
-      const on = { ...market, rate: random() * 0.11 - 0.01 };
-
+    for (const { option, inputs, on, spots } of drawn(100, 2026)) {
       const { priceAt } = createOptionPricer(option, inputs, on);
-      const paid = kind < 0.6 ? dividends.reduce((sum, { amount }) => sum + amount, 0) : 0;
-      const spots = [spread(1, 1500), spread(40, 250), spread(40, 250)];
-      if (paid > 0) spots.push(paid * (1.05 + random()));
       for (const spot of spots) {
-        if (spot < 1.05 * paid) continue;
         const error = Math.abs(priceAt(spot) - alone(option, inputs, spot, on));
         expect(error, JSON.stringify({ spot, option, inputs, on })).toBeLessThan(0.0002);
+      }
+    }
+  });
+});
+
+describe("without volatility, when the share price can only move in one way", () => {
+  const still = { ...underlying, volatility: 0 };
+  const paying = { ...stock, volatility: 0 };
+  const later = (amount: number, days: number) => amount * Math.exp((-0.04 * days) / 365);
+
+  test("a put is exercised now or never, and worth exactly nothing from the strike up", () => {
+    const { priceAt } = createOptionPricer(put, still, market);
+    expect(priceAt(60)).toBeCloseTo(40, 10);
+    expect(priceAt(99.99)).toBeCloseTo(0.01, 10);
+    for (const spot of [100, 100.01, 101, 140]) expect(priceAt(spot)).toBe(0);
+  });
+
+  test("with a dividend, the best moment to exercise is right before or right after it", () => {
+    // The ex-dividend date is a Monday, 42 days on, so the last chance before it is after 39.
+    const before = 100 - later(100, 39);
+    const after = later(100, 42) + later(1, 42) - 100;
+    expect(createOptionPricer(call, paying, market).priceAt(100)).toBeCloseTo(before, 10);
+    expect(createOptionPricer(put, paying, market).priceAt(100)).toBeCloseTo(after, 10);
+  });
+
+  test("a European option waits until expiration", () => {
+    const { priceAt } = createOptionPricer(european(put), paying, market);
+    expect(priceAt(90)).toBeCloseTo(later(100, 90) + later(1, 42) - 90, 10);
+    expect(priceAt(101)).toBe(0);
+  });
+
+  test("the grid gives the same at a volatility of next to nothing", SLOW, () => {
+    for (const { option, inputs, on, spots } of drawn(40, 2027)) {
+      const { priceAt } = createOptionPricer(option, { ...inputs, volatility: 0 }, on);
+      for (const spot of [...spots, 100].filter((spot) => spot >= 1.05 * paidBy(inputs))) {
+        const label = JSON.stringify({ spot, option, inputs, on });
+        const nearly = alone(option, { ...inputs, volatility: 1e-7 }, spot, on);
+        expect(Math.abs(priceAt(spot) - nearly), label).toBeLessThan(0.0005);
+        const byItself = alone(option, { ...inputs, volatility: 0 }, spot, on);
+        expect(Math.abs(priceAt(spot) - byItself), label).toBeLessThan(1e-10);
       }
     }
   });
@@ -283,6 +291,43 @@ describe("something wrong", () => {
     );
   });
 });
+
+function paidBy({ dividends = [] }: UnderlyingWithoutSpot): number {
+  return dividends.reduce((sum, { amount }) => sum + amount, 0);
+}
+
+/** Options of all kinds with some spot prices for each, drawn at random. */
+function drawn(count: number, seed: number) {
+  const random = randomFrom(seed);
+  const spread = (low: number, high: number) => low * (high / low) ** random();
+  const dayAfter = (days: number) =>
+    new Date(Date.UTC(2026, 11, 28 + days)).toISOString().slice(0, 10);
+  return Array.from({ length: count }, () => {
+    const days = Math.ceil(spread(1, 1100));
+    const option: VanillaOption = {
+      type: random() < 0.5 ? "put" : "call",
+      style: random() < 0.8 ? "american" : "european",
+      strike: 100,
+      expiration: dayAfter(days),
+    };
+    // Ordinary dividends, very large ones, a yield or nothing.
+    const kind = random();
+    const [low, high] = random() < 0.7 ? [0.05, 3] : [3, 25];
+    const dividends = Array.from({ length: Math.ceil(random() * 6) }, () => ({
+      exDate: dayAfter(1 + Math.floor(random() * days)),
+      amount: spread(low!, high!),
+    }));
+    const inputs: UnderlyingWithoutSpot = {
+      volatility: spread(0.05, 1.5),
+      ...(kind < 0.6 ? { dividends } : kind < 0.9 ? { dividendYield: random() * 0.09 - 0.01 } : {}),
+    };
+    const on = { ...market, rate: random() * 0.11 - 0.01 };
+    const paid = paidBy(inputs);
+    const spots = [spread(1, 1500), spread(40, 250), spread(40, 250)];
+    if (paid > 0) spots.push(paid * (1.05 + random()));
+    return { option, inputs, on, spots: spots.filter((spot) => spot >= 1.05 * paid) };
+  });
+}
 
 /** Numbers from 0 up to 1 that look random but are the same in every run (mulberry32). */
 function randomFrom(seed: number): () => number {

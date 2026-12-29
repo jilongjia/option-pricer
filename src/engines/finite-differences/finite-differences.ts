@@ -4,6 +4,7 @@ import {
   RESOLUTION,
   type Resolution,
   type TableInputs,
+  certainPrice,
   dropAtExpiration,
   dropsBetween,
   fillTable,
@@ -45,8 +46,13 @@ export function finiteDifferences(
   const coarse = onePass(inputs, spaces / 2, steps / 2);
   const refined = (name: "price" | "delta" | "gamma" | "theta") =>
     fine[name] + (fine[name] - coarse[name]) / 3;
+  // Without volatility the price is certain, and does not need the grid.
+  const price =
+    inputs.volatility === 0
+      ? certainPrice(termsOf(inputs), inputs.spot)
+      : Math.max(0, refined("price"), inputs.earlyExercise ? payoff : 0);
   return {
-    price: Math.max(0, refined("price"), inputs.earlyExercise ? payoff : 0),
+    price,
     delta: refined("delta"),
     gamma: refined("gamma"),
     theta: refined("theta"),

@@ -196,12 +196,19 @@ export function fillTable(terms: TableTerms, grids: readonly Grid[], steps: numb
   return { grid, values, exercised };
 }
 
+/** What the option is worth today if the share price moves in the way that is certain. */
+export function certainPrice(terms: TableTerms, spot: number): number {
+  const { strike, time, rate, growth, drops } = terms;
+  const forward = (spot / strike) * Math.exp(growth * time);
+  return strike * Math.exp(-rate * time) * certainPay(terms, forward, time, drops);
+}
+
 /**
  * What the option pays if the share price moves in the way that is certain, up
  * with its forward price and down by the dividends, and it is exercised at the
  * best moment. `ahead` are the drops still to come, the earliest first.
  */
-export function certainPay(
+function certainPay(
   { rate, dividendYield, earlyExercise, sign }: TableTerms,
   forward: number,
   left: number,

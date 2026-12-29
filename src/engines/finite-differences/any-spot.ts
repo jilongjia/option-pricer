@@ -5,7 +5,7 @@ import {
   type Resolution,
   type TableInputs,
   type TableTerms,
-  certainPay,
+  certainPrice,
   dropAtExpiration,
   dropsBetween,
   fillTable,
@@ -42,14 +42,17 @@ export function finiteDifferencesAtAnySpot(
 ): (spot: number) => number {
   const { strike, time, rate, earlyExercise } = inputs;
   const terms = termsOf(inputs);
-  const { sign, growth, drops } = terms;
+  const { sign, growth } = terms;
+  const certainAt = (spot: number) => certainPrice(terms, spot);
+  // Without volatility nothing else can happen.
+  if (inputs.volatility === 0) return certainAt;
+
   const fill = (spaces: number, steps: number) =>
     fillTable(terms, gridsAroundStrike(terms, spaces), steps);
   const fine = fill(spaces, steps);
   const coarse = fill(spaces / 2, steps / 2);
   const discount = strike * Math.exp(-rate * time);
   const forwardOf = (spot: number) => (spot / strike) * Math.exp(growth * time);
-  const certainAt = (spot: number) => discount * certainPay(terms, forwardOf(spot), time, drops);
 
   /**
    * The most an option can be worth at a spot price off the table, going by the

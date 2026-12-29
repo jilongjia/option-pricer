@@ -272,7 +272,9 @@ and a half years, quarterly dividends take about 0.1 seconds, and weekly ones ab
 of it is the answer for one share price. Far from the strike the grid ends, and the
 option pays what it is certain to pay, where that can be shown to be right. Any other
 spot price gets a grid of its own. That is rare, and takes as long as one price does
-otherwise: mostly for puts at a spot price close to what the dividends add up to.
+otherwise: mostly for puts at a spot price close to what the dividends add up to, and
+for American options at a volatility of about 1% or less. At a volatility of 0 the
+share price can only move in one way, and no grid is needed.
 
 ## How it is checked
 
