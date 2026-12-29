@@ -1,4 +1,4 @@
-# optionpricer
+# option-pricer
 
 Prices options on stocks and stock indices, in TypeScript and JavaScript.
 
@@ -18,7 +18,7 @@ used open-source pricing library, and against other sources.
 ## Quick start
 
 ```bash
-npm install optionpricer
+npm install option-pricer
 ```
 
 In Node.js, it needs version 22.12 or later.
@@ -27,7 +27,7 @@ A put with strike 95 and 30 days left, on a stock at 100 that pays a dividend of
 on the way:
 
 ```ts
-import { priceOption } from "optionpricer";
+import { priceOption } from "option-pricer";
 
 const result = priceOption(
   // The option: what the contract says
@@ -107,7 +107,7 @@ option.dividends is not a known field. The fields of option are type, style, str
 **In TypeScript**, name the type of an option that you keep in a variable:
 
 ```ts
-import { type Market, type Underlying, type VanillaOption, priceOption } from "optionpricer";
+import { type Market, type Underlying, type VanillaOption, priceOption } from "option-pricer";
 
 const option: VanillaOption = { type: "put", style: "american", strike: 95, expiration: "2027-01-27" };
 const underlying: Underlying = { spot: 100, volatility: 0.3, dividends: [{ exDate: "2027-01-12", amount: 1 }] };
@@ -150,7 +150,7 @@ List the options, called legs, each with a `quantity`: above 0 for those you buy
 below 0 for those you sell. This is an iron condor:
 
 ```ts
-import { priceStrategy } from "optionpricer";
+import { priceStrategy } from "option-pricer";
 
 const expiration = "2027-01-27";
 const result = priceStrategy(
@@ -187,7 +187,7 @@ The spot price and the rate can be looked up; the volatility cannot. This finds
 the one at which the option is worth what the market pays for it, here 1.80:
 
 ```ts
-import { solveImpliedVolatility } from "optionpricer";
+import { solveImpliedVolatility } from "option-pricer";
 
 const volatility = solveImpliedVolatility(
   { type: "put", style: "american", strike: 95, expiration: "2027-01-27" },

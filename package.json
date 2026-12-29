@@ -1,5 +1,5 @@
 {
-  "name": "optionpricer",
+  "name": "option-pricer",
   "version": "0.1.0",
   "description": "Option pricing in TypeScript for options on stocks and stock indices: early exercise, dated cash dividends, Greeks and implied volatility.",
   "keywords": [
@@ -12,13 +12,13 @@
     "finite-difference",
     "black-scholes"
   ],
-  "homepage": "https://github.com/jilongjia/optionpricer#readme",
+  "homepage": "https://github.com/jilongjia/option-pricer#readme",
   "bugs": {
-    "url": "https://github.com/jilongjia/optionpricer/issues"
+    "url": "https://github.com/jilongjia/option-pricer/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jilongjia/optionpricer.git"
+    "url": "git+https://github.com/jilongjia/option-pricer.git"
   },
   "license": "MIT",
   "author": "Jilong Jia",

@@ -44,9 +44,9 @@ jobs:
           mkdir "$RUNNER_TEMP/user"
           cd "$RUNNER_TEMP/user"
           npm init --yes
-          npm install "$RUNNER_TEMP"/optionpricer-*.tgz
+          npm install "$RUNNER_TEMP"/option-pricer-*.tgz
           cat > try.mjs <<'EOF'
-          import { priceOption } from "optionpricer";
+          import { priceOption } from "option-pricer";
           const { price } = priceOption(
             { type: "put", style: "american", strike: 95, expiration: "2027-01-27" },
             { spot: 100, volatility: 0.3, dividends: [{ exDate: "2027-01-12", amount: 1 }] },
