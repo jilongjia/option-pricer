@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { type VanillaOption, priceOption } from "../src/index.js";
-import { methodFor } from "../src/price.js";
+import { methodFor } from "../src/method.js";
 import { type Inputs, SLOW, apart } from "./inputs.js";
 import reference from "./reference/dividends.json" with { type: "json" };
 

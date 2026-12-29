@@ -84,7 +84,11 @@ and fill it in for the other two.
 - **Percentages are decimals.** 4% is `0.04`, not `4`. `rate` and `dividendYield` are
   continuously compounded; `Math.log(1 + 0.04)` turns 4% a year into that. The
   difference is small.
-- **Dates are text**, `"YYYY-MM-DD"`.
+- **Dates are text**, `"YYYY-MM-DD"`. For today, take the date where the option is
+  traded. For the US, this gives it (Sweden writes dates in this way):
+  `new Date().toLocaleDateString("sv-SE", { timeZone: "America/New_York" })`.
+  `new Date().toISOString()` gives the date in UTC, which in the evening in New York
+  is already the next day.
 - **Without dividends filled in, none are assumed.** If the stock does pay one
   before the expiration, the price is off. Fill in `dividends` or
   `dividendYield`, not both.
@@ -99,6 +103,24 @@ is not in these tables, as it is usually misspelled or in the wrong place:
 market.rate is 4, which means 400%. Write 4% as 0.04.
 option.dividends is not a known field. The fields of option are type, style, strike, expiration.
 ```
+
+**In TypeScript**, name the type of an option that you keep in a variable:
+
+```ts
+import { type Market, type Underlying, type VanillaOption, priceOption } from "optionpricer";
+
+const option: VanillaOption = { type: "put", style: "american", strike: 95, expiration: "2027-01-27" };
+const underlying: Underlying = { spot: 100, volatility: 0.3, dividends: [{ exDate: "2027-01-12", amount: 1 }] };
+const market: Market = { valuationDate: "2026-12-28", rate: 0.04 };
+
+const { price } = priceOption(option, underlying, market); // 1.624
+```
+
+Without `VanillaOption`, TypeScript takes `"put"` for any text and reports that
+`Type 'string' is not assignable to type 'OptionType'`. A list of legs needs
+`StrategyLeg[]` for the same reason. For the underlying and the market the type is
+not needed, but it shows mistakes while you write. An underlying without a
+volatility is an `UnderlyingWithoutVolatility`.
 
 ## What you get back
 
@@ -210,9 +232,11 @@ You do not choose a method; it takes the fastest one that is right for the optio
 | Options | Method | Time for one |
 | --- | --- | --- |
 | European without cash dividends, and American ones never worth exercising early, such as calls on a stock without dividends | The Black-Scholes-Merton formula | About a hundredth of a millisecond |
-| All others | Finite differences: from the expiration back to today, on a grid of share prices | Tens of milliseconds |
+| All others | Finite differences: from the expiration back to today, on a grid of share prices | Tens of milliseconds, and more with many dividends |
 
-With finite differences, an implied volatility takes about twice as long.
+Every dividend before the expiration adds to the time of finite differences. Over two
+and a half years, quarterly dividends take about 0.1 seconds, and weekly ones about
+0.6. An implied volatility takes two to four times as long as a price.
 
 ## How it is checked
 
@@ -252,12 +276,13 @@ npm run check
 
 | Where | What is in it |
 | --- | --- |
-| `src/price.ts` | The main way in; it picks the method |
+| `src/price.ts` | The main way in: `priceOption` and `priceStrategy` |
+| `src/method.ts` | Checks what was filled in and picks the method |
 | `src/products` | What an option pays and when, without knowing how it is priced; strategies made of several options |
 | `src/underlying` | The stock or index: spot price, volatility, dividends |
 | `src/market` | The valuation date and the interest rate |
-| `src/engines` | The pricing methods, one folder each |
-| `src/measures` | Implied volatility, and the Greeks a method does not give itself |
+| `src/engines` | The pricing methods, one folder each, and the Greeks that a method does not give itself |
+| `src/measures` | Implied volatility |
 | `src/dates` | From calendar dates to time in years |
 | `src/math` | Mathematics shared by the other parts |
 | `src/checks.ts` | Checks on what was filled in |

@@ -3,6 +3,7 @@ import {
   MAX_VOLATILITY,
   checkDecimal,
   checkNotNegative,
+  checkNotNull,
   checkObject,
   checkPositive,
 } from "../checks.js";
@@ -53,6 +54,8 @@ export function checkUnderlying(underlying: UnderlyingWithoutVolatility): void {
   checkPositive("underlying.spot", underlying.spot);
 
   const { dividends, dividendYield } = underlying;
+  checkNotNull("underlying.dividends", dividends);
+  checkNotNull("underlying.dividendYield", dividendYield);
   if (dividendYield !== undefined) {
     checkDecimal("underlying.dividendYield", dividendYield, 1);
   }

@@ -1,4 +1,4 @@
-import { type Fields, checkGiven, checkNumber } from "../checks.js";
+import { type Fields, checkGiven, checkNotNull, checkNumber } from "../checks.js";
 import { VANILLA_FIELDS, type VanillaOption, checkVanillaOption } from "./vanilla.js";
 
 /**
@@ -28,6 +28,7 @@ export function checkStrategy(legs: readonly StrategyLeg[]): void {
   legs.forEach((leg: StrategyLeg, index) => {
     const name = `legs[${index}]`;
     checkVanillaOption(leg, name, LEG_FIELDS);
+    checkNotNull(`${name}.volatility`, leg.volatility);
     checkNumber(`${name}.quantity`, leg.quantity);
     if (leg.quantity === 0) {
       throw new RangeError(

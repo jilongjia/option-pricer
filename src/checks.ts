@@ -12,6 +12,13 @@ export function checkGiven(name: string, value: unknown): void {
   }
 }
 
+/** For a field that may be left out: `null` is no way to do that. */
+export function checkNotNull(name: string, value: unknown): void {
+  if (value === null) {
+    throw new TypeError(`${name} is null. It is optional, so leave it out if there is none.`);
+  }
+}
+
 export function checkNumber(name: string, value: unknown): asserts value is number {
   checkGiven(name, value);
   if (typeof value !== "number" || !Number.isFinite(value)) {

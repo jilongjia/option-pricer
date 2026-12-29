@@ -1,7 +1,7 @@
 import { MAX_VOLATILITY, checkNotNegative } from "../checks.js";
 import type { Market } from "../market/index.js";
 import { findRoot } from "../math/index.js";
-import { methodFor } from "../price.js";
+import { methodFor } from "../method.js";
 import type { VanillaOption } from "../products/index.js";
 import type { UnderlyingWithoutVolatility } from "../underlying/index.js";
 

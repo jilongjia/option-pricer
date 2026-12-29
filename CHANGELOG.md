@@ -22,4 +22,4 @@ Known limits:
 
 - Time is counted in whole days, so prices are coarse in an option's last days.
 - An option that needs finite differences, such as an American put, takes tens of
-  milliseconds.
+  milliseconds. Many dividends make it slower: about 0.6 seconds with 126 of them.

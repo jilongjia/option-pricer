@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { type VanillaOption, priceOption } from "../src/index.js";
-import { methodFor } from "../src/price.js";
+import { methodFor } from "../src/method.js";
 import { type Inputs, SLOW, apart } from "./inputs.js";
 import quantlib from "./reference/american-quantlib.json" with { type: "json" };
 
@@ -61,6 +61,13 @@ describe("compared with a European option", () => {
     expect(priceOption(put, ...apart(base)).price).toBeGreaterThan(priceOption(european(put), ...apart(base)).price + 0.1);
     const index = { ...base, dividendYield: 0.06 };
     expect(priceOption(call, ...apart(index)).price).toBeGreaterThan(priceOption(european(call), ...apart(index)).price + 0.1);
+  });
+
+  test("so it is below 0: a call when cash costs interest, a put when the yield is negative", () => {
+    const costly = { ...base, rate: -0.05 };
+    expect(priceOption(call, ...apart(costly)).price).toBeGreaterThan(priceOption(european(call), ...apart(costly)).price + 0.1);
+    const negative = { ...base, rate: 0, dividendYield: -0.05 };
+    expect(priceOption(put, ...apart(negative)).price).toBeGreaterThan(priceOption(european(put), ...apart(negative)).price + 0.1);
   });
 });
 

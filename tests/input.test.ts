@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import * as api from "../src/index.js";
-import { type Market, type Underlying, type VanillaOption, priceOption, solveImpliedVolatility } from "../src/index.js";
+import { type Market, type Underlying, type VanillaOption, priceOption, priceStrategy, solveImpliedVolatility } from "../src/index.js";
 
 const option: VanillaOption = { type: "put", style: "european", strike: 95, expiration: "2027-01-27" };
 const underlying: Underlying = { spot: 100, volatility: 0.3 };
@@ -34,6 +34,14 @@ describe("something missing", () => {
   test.each(["valuationDate", "rate"])("market.%s", (name) => {
     expect(message({ market: { [name]: undefined } })).toBe(`market.${name} is missing.`);
   });
+  test("null counts as missing, unless the field is optional", () => {
+    const optional = "is null. It is optional, so leave it out if there is none.";
+    expect(message({ underlying: { spot: null } })).toBe("underlying.spot is missing.");
+    expect(message({ underlying: { dividends: null } })).toBe(`underlying.dividends ${optional}`);
+    expect(message({ underlying: { dividendYield: null } })).toBe(`underlying.dividendYield ${optional}`);
+    const leg = { ...option, quantity: 1, volatility: null } as never;
+    expect(() => priceStrategy([leg], underlying, market)).toThrow(`legs[0].volatility ${optional}`);
+  });
   test("one of the three itself", () => {
     expect(() => priceOption(undefined as never, underlying, market)).toThrow("option is missing.");
     expect(() => priceOption(option, undefined as never, market)).toThrow("underlying is missing.");
@@ -53,6 +61,7 @@ describe("something wrong", () => {
     [{ underlying: { volatility: -0.3 } }, "underlying.volatility must not be below 0, but is -0.3."],
     [{ underlying: { volatility: 30 } }, "underlying.volatility is 30, which means 3000%. Write 30% as 0.3."],
     [{ market: { rate: 4 } }, "market.rate is 4, which means 400%. Write 4% as 0.04."],
+    [{ market: { rate: -4 } }, "market.rate is -4, which means -400%. Write -4% as -0.04."],
     [{ underlying: { dividendYield: 1.5 } }, "underlying.dividendYield is 1.5, which means 150%. Write 1.5% as 0.015."],
   ])("%j", (changes, expected) => {
     expect(message(changes)).toBe(expected);

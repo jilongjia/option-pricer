@@ -5,6 +5,7 @@
     "types": [],
     "module": "nodenext",
     "strict": true,
+    "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
