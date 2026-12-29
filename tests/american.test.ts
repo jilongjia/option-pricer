@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { type VanillaOption, priceOption } from "../src/index.js";
 import { methodFor } from "../src/method.js";
-import { type Inputs, SLOW, apart } from "./inputs.js";
+import { type Inputs, SLOW, apart } from "./helpers.js";
 import quantlib from "./reference/american-quantlib.json" with { type: "json" };
 
 const put: VanillaOption = { type: "put", style: "american", strike: 100, expiration: "2027-12-28" };

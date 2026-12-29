@@ -8,7 +8,7 @@ export {
   priceOption,
   priceStrategy,
 } from "./price.js";
-export { solveImpliedVolatility } from "./measures/index.js";
+export { solveImpliedVolatility } from "./implied-volatility.js";
 export type { OptionStyle, OptionType, StrategyLeg, VanillaOption } from "./products/index.js";
-export type { Dividend, Underlying, UnderlyingWithoutVolatility } from "./underlying/index.js";
-export type { Market } from "./market/index.js";
+export type { Dividend, Underlying, UnderlyingWithoutVolatility } from "./underlying.js";
+export type { Market } from "./market.js";

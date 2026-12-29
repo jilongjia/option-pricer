@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { blackScholes } from "../src/engines/index.js";
 import { type VanillaOption, priceOption } from "../src/index.js";
-import { type Inputs, apart } from "./inputs.js";
+import { type Inputs, apart } from "./helpers.js";
 import books from "./reference/european-books.json" with { type: "json" };
 import quantlib from "./reference/european-quantlib.json" with { type: "json" };
 

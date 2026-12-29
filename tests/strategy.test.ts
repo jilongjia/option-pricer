@@ -7,7 +7,7 @@ import {
   priceOption,
   priceStrategy,
 } from "../src/index.js";
-import { apart } from "./inputs.js";
+import { apart } from "./helpers.js";
 import american from "./reference/american-quantlib.json" with { type: "json" };
 import european from "./reference/european-quantlib.json" with { type: "json" };
 

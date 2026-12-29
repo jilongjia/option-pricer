@@ -277,13 +277,13 @@ npm run check
 | Where | What is in it |
 | --- | --- |
 | `src/price.ts` | The main way in: `priceOption` and `priceStrategy` |
+| `src/implied-volatility.ts` | `solveImpliedVolatility` |
 | `src/method.ts` | Checks what was filled in and picks the method |
 | `src/products` | What an option pays and when, without knowing how it is priced; strategies made of several options |
-| `src/underlying` | The stock or index: spot price, volatility, dividends |
-| `src/market` | The valuation date and the interest rate |
+| `src/underlying.ts` | The stock or index: spot price, volatility, dividends |
+| `src/market.ts` | The valuation date and the interest rate |
 | `src/engines` | The pricing methods, one folder each, and the Greeks that a method does not give itself |
-| `src/measures` | Implied volatility |
-| `src/dates` | From calendar dates to time in years |
+| `src/dates.ts` | From calendar dates to time in years |
 | `src/math` | Mathematics shared by the other parts |
 | `src/checks.ts` | Checks on what was filled in |
 | `tests/reference` | Answers from other sources that the prices are checked against |

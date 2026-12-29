@@ -6,8 +6,8 @@ import {
   checkNotNull,
   checkObject,
   checkPositive,
-} from "../checks.js";
-import { dayNumber } from "../dates/index.js";
+} from "./checks.js";
+import { dayNumber } from "./dates.js";
 
 /** A cash dividend of a stock. */
 export interface Dividend {

@@ -1,5 +1,5 @@
-import { type Fields, checkDecimal, checkObject } from "../checks.js";
-import { dayNumber } from "../dates/index.js";
+import { type Fields, checkDecimal, checkObject } from "./checks.js";
+import { dayNumber } from "./dates.js";
 
 /** The day that is looked at, and what does not depend on the underlying. */
 export interface Market {

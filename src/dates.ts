@@ -7,7 +7,7 @@
  * kept out of the public API, because the same Date can fall on different days
  * in different time zones.
  */
-import { checkGiven, show } from "../checks.js";
+import { checkGiven, show } from "./checks.js";
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 

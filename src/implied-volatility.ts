@@ -1,9 +1,9 @@
-import { MAX_VOLATILITY, checkNotNegative } from "../checks.js";
-import type { Market } from "../market/index.js";
-import { findRoot } from "../math/index.js";
-import { methodFor } from "../method.js";
-import type { VanillaOption } from "../products/index.js";
-import type { UnderlyingWithoutVolatility } from "../underlying/index.js";
+import { MAX_VOLATILITY, checkNotNegative } from "./checks.js";
+import type { Market } from "./market.js";
+import { findRoot } from "./math/index.js";
+import { methodFor } from "./method.js";
+import type { VanillaOption } from "./products/index.js";
+import type { UnderlyingWithoutVolatility } from "./underlying.js";
 
 /**
  * The volatility at which the option is worth `marketPrice`, as a decimal: 0.3

@@ -1,5 +1,5 @@
 import { type Fields, checkObject, checkOneOf, checkPositive } from "../checks.js";
-import { dayNumber } from "../dates/index.js";
+import { dayNumber } from "../dates.js";
 
 export type OptionType = "call" | "put";
 

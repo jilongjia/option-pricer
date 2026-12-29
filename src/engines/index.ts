@@ -5,7 +5,7 @@
  * Used inside the package, not exported from it.
  */
 export * from "./valuation.js";
-export * from "./sensitivities.js";
+export * from "./vega-and-rho.js";
 export * from "./formulas/index.js";
 export * from "./finite-differences/index.js";
 export * from "./monte-carlo/index.js";

@@ -1,4 +1,4 @@
-import { dayNumber, lastWeekdayBefore, yearsBetween } from "./dates/index.js";
+import { dayNumber, lastWeekdayBefore, yearsBetween } from "./dates.js";
 import {
   type FiniteDifferenceInputs,
   type Valuation,
@@ -6,13 +6,13 @@ import {
   finiteDifferences,
   vegaAndRho,
 } from "./engines/index.js";
-import { type Market, checkMarket } from "./market/index.js";
+import { type Market, checkMarket } from "./market.js";
 import { type OptionType, type VanillaOption, checkVanillaOption } from "./products/index.js";
 import {
   type UnderlyingWithoutVolatility,
   checkUnderlying,
   dividendsWithin,
-} from "./underlying/index.js";
+} from "./underlying.js";
 
 /** A way to price one option, with only the volatility left open. */
 export interface Method {

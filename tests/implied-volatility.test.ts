@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { type VanillaOption, priceOption, solveImpliedVolatility } from "../src/index.js";
-import { apart } from "./inputs.js";
+import { apart } from "./helpers.js";
 import quantlib from "./reference/european-quantlib.json" with { type: "json" };
 
 const put: VanillaOption = { type: "put", style: "european", strike: 95, expiration: "2027-01-27" };

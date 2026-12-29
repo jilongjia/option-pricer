@@ -1,12 +1,12 @@
-import { DAYS_PER_YEAR } from "./dates/index.js";
-import type { Market } from "./market/index.js";
+import { DAYS_PER_YEAR } from "./dates.js";
+import type { Market } from "./market.js";
 import { type Method, methodFor } from "./method.js";
 import { type StrategyLeg, type VanillaOption, checkStrategy } from "./products/index.js";
 import {
   type Underlying,
   type UnderlyingWithoutVolatility,
   checkVolatility,
-} from "./underlying/index.js";
+} from "./underlying.js";
 
 /** What an option is worth to its buyer, per share, and how that changes. */
 export interface OptionResult {

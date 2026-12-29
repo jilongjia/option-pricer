@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { dayNumber, lastWeekdayBefore, yearsBetween } from "../src/dates/index.js";
+import { dayNumber, lastWeekdayBefore, yearsBetween } from "../src/dates.js";
 
 const day = (date: string) => dayNumber("date", date);
 
