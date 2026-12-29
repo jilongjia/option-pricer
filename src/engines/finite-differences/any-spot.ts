@@ -1,0 +1,150 @@
+import { finiteDifferences } from "./finite-differences.js";
+import { type Grid, cellOf, covers, readAt } from "./grid.js";
+import {
+  RESOLUTION,
+  type Resolution,
+  type TableInputs,
+  type TableTerms,
+  certainPay,
+  dropAtExpiration,
+  dropsBetween,
+  fillTable,
+  termsOf,
+} from "./table.js";
+
+/** How many times its usual reach a grid is made taller to one side at most. */
+const TALLEST = 8;
+
+/** How far apart the highest and the lowest possible price may be to count as one, in strikes. */
+const CERTAIN = 1e-7;
+
+/**
+ * Standard deviations from a spot price down to where the dividends may use up
+ * the share: the least for its row of the table to be exact, and the least from
+ * the bottom of the table, where the value filled in is then only a guess.
+ */
+const CLEAR_OF_ZERO = 3;
+const CLEAR_OF_BOTTOM = 5;
+
+/**
+ * Prices an option for any number of spot prices, from one table around the
+ * strike: every row of it is the answer for one share price. The function that
+ * comes back takes a spot price of 0 or more.
+ *
+ * A spot price off the table is so far from the strike that the outcome is
+ * mostly certain, and the price is then what the option is certain to pay. That
+ * is only taken where it can be shown to be right. In all other cases the spot
+ * price gets a table of its own, which is slower, but as exact as ever.
+ */
+export function finiteDifferencesAtAnySpot(
+  inputs: TableInputs,
+  { spaces, steps }: Resolution = RESOLUTION,
+): (spot: number) => number {
+  const { strike, time, rate, earlyExercise } = inputs;
+  const terms = termsOf(inputs);
+  const { sign, growth, drops } = terms;
+  const fill = (spaces: number, steps: number) =>
+    fillTable(terms, gridsAroundStrike(terms, spaces), steps);
+  const fine = fill(spaces, steps);
+  const coarse = fill(spaces / 2, steps / 2);
+  const discount = strike * Math.exp(-rate * time);
+  const forwardOf = (spot: number) => (spot / strike) * Math.exp(growth * time);
+  const certainAt = (spot: number) => discount * certainPay(terms, forwardOf(spot), time, drops);
+
+  /**
+   * The most an option can be worth at a spot price off the table, going by the
+   * nearest price on it: its value never moves by more than the share price does,
+   * and a put is worth most at a share price of 0.
+   */
+  const most = (spot: number) => {
+    const { grid, values } = fine;
+    const middle = grid.start + ((grid.size - 1) * grid.spacing) / 2;
+    const edge = Math.log(forwardOf(spot)) < middle ? 0 : grid.size - 1;
+    const beyond = spot - strike * Math.exp(grid.start + edge * grid.spacing - growth * time);
+    const value = discount * values[edge]!;
+    // With a yield below 0, it can move by slightly more than the share price.
+    const pace = Math.max(1, Math.exp(-inputs.dividendYield * time));
+    const bound = value + pace * Math.max(0, sign * beyond);
+    return sign < 0 ? Math.min(bound, certainAt(0)) : bound;
+  };
+
+  return (spot) => {
+    const y = Math.log(forwardOf(spot));
+    if (!mayRunOut(terms, y, fine.grid.start)) {
+      if (covers(fine.grid, y) && covers(coarse.grid, y)) {
+        const payoff = earlyExercise ? sign * (spot - strike) : 0;
+        const cell = cellOf(fine.grid, y);
+        if (fine.exercised[cell] === 1 && fine.exercised[cell + 1] === 1) return payoff;
+        const value = readAt(fine.values, fine.grid, y).value;
+        const error = (value - readAt(coarse.values, coarse.grid, y).value) / 3;
+        return Math.max(0, payoff, discount * (value + error));
+      }
+      const certain = certainAt(spot);
+      if (most(spot) - certain <= CERTAIN * strike) return certain;
+    }
+    return finiteDifferences({ ...inputs, spot }, { spaces, steps }).price;
+  };
+}
+
+/**
+ * Whether the dividends may use up the share price, or may just not. The price
+ * then stops at 0, and what a put is worth depends on how likely that is. A call
+ * is worth nothing there either way.
+ */
+function mayRunOut(terms: TableTerms, y: number, bottom: number): boolean {
+  const { sign, drops, deviation } = terms;
+  if (sign > 0 || drops.length === 0) return false;
+  if (y < Math.log(drops[0]!.amount) - away(CLEAR_OF_BOTTOM, deviation)) return false;
+  return (
+    y < zeroWithin(terms, CLEAR_OF_ZERO) ||
+    (bottom < zeroWithin(terms, CLEAR_OF_BOTTOM) && y < bottom + away(CLEAR_OF_BOTTOM, deviation))
+  );
+}
+
+/** The price from which the dividends use up the share if it falls by this many standard deviations. */
+function zeroWithin({ drops, deviation }: TableTerms, deviations: number): number {
+  const all = drops.reduce((sum, { amount }) => sum + amount, 0);
+  return Math.log(all) + away(deviations, deviation);
+}
+
+/** This many standard deviations as a distance on the grid. */
+function away(deviations: number, deviation: number): number {
+  return deviations * deviation + (deviation * deviation) / 2;
+}
+
+/**
+ * The grids for each stretch of time, the earliest first, each around the
+ * forward price that ends at the strike.
+ */
+function gridsAroundStrike(terms: TableTerms, spaces: number): Grid[] {
+  const { rate, dividendYield, earlyExercise, sign, growth, time, reach } = terms;
+  const spacing = (2 * reach) / spaces;
+  const usual = Math.ceil(reach / spacing);
+
+  // Whether to exercise early also turns on the share price at which the yield
+  // on the share is as much as the interest on the strike. If that is further
+  // from the strike than the grid reaches, the grid is made taller.
+  let further = 0;
+  if (earlyExercise && rate / dividendYield > 0) {
+    const turn = sign * Math.log(rate / dividendYield);
+    if (turn > 0) further = turn + Math.max(0, sign * growth * time);
+  }
+  let middle = 1 + dropAtExpiration(terms);
+  const between = dropsBetween(terms);
+  // The same goes for a put on a share that its dividends may use up.
+  const bottom = Math.log(between.reduce((sum, { amount }) => sum + amount, middle)) - reach;
+  if (sign < 0 && terms.drops.length > 0 && bottom < zeroWithin(terms, CLEAR_OF_BOTTOM)) {
+    further = Math.max(further, reach);
+  }
+  const taller = Math.min(TALLEST * usual, Math.ceil((further + reach) / spacing));
+  const below = sign < 0 ? taller : usual;
+  const above = sign > 0 ? taller : usual;
+
+  // The payoff bends at the strike, so that is a point of the last grid.
+  const grids: Grid[] = [];
+  for (let i = between.length; i >= 0; i--) {
+    if (i < between.length) middle += between[i]!.amount;
+    grids[i] = { start: Math.log(middle) - below * spacing, spacing, size: below + above + 1 };
+  }
+  return grids;
+}

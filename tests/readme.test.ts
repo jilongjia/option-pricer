@@ -27,7 +27,8 @@ function run(example: string): { claims: Claim[]; result: unknown } {
   const plain = example.replace(/^import .*$/gm, "").replace(/^const (\w+): \w+ =/gm, "const $1 =");
   const commented = /^(.*); \/\/ (-?\d+\.\d+|true|false)\b.*$/gm;
   const code = plain.replace(commented, (line, statement: string, said: string, at: number) => {
-    if (statement.startsWith("result.")) return `claim("${statement}", ${statement}, "${said}");`;
+    if (/^(result|pricer)\./.test(statement))
+      return `claim("${statement}", ${statement}, "${said}");`;
     // The end of `const price = ...` or `const { price } = ...`.
     const name = [...plain.slice(0, at + line.length).matchAll(/^const (?:\{ )?(\w+)/gm)].at(
       -1,
@@ -57,6 +58,7 @@ describe("the examples give what their comments say", () => {
     ["with types", 1, ["price"]],
     ["a strategy", 2, ["result.price", "result.theta", "result.legs[1].price"]],
     ["implied volatility", 3, ["volatility"]],
+    ["many spot prices", 4, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
   ] as const)("%s", (_name, index, names) => {
     const { claims } = run(examples[index]!);
     expect(claims.map(({ name }) => name)).toEqual(names);
@@ -64,7 +66,7 @@ describe("the examples give what their comments say", () => {
   });
 
   test("there are no others", () => {
-    expect(examples).toHaveLength(4);
+    expect(examples).toHaveLength(5);
   });
 });
 

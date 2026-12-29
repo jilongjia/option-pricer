@@ -34,6 +34,7 @@ function message(changes: { option?: object; underlying?: object; market?: objec
 
 test("only these names are public", () => {
   expect(Object.keys(api).sort()).toEqual([
+    "createOptionPricer",
     "priceOption",
     "priceStrategy",
     "solveImpliedVolatility",

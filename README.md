@@ -7,6 +7,7 @@ Prices options on stocks and stock indices, in TypeScript and JavaScript.
 - **Greeks** in the units that brokers show, and whether to exercise now.
 - **Strategies** of several options, such as an iron condor.
 - **Implied volatility** from a market price.
+- **Many share prices at once**, for charts: hundreds in a few hundredths of a second.
 
 It has no dependencies and needs nothing that only Node.js has. Its prices are
 [checked](#how-it-is-checked) against more than 800 answers from QuantLib, a widely
@@ -43,16 +44,17 @@ result.delta; // -0.290
 result.exerciseNow; // false
 ```
 
-## The three functions
+## The four functions
 
 | Function | You give | You get |
 | --- | --- | --- |
 | [`priceOption`](#what-you-get-back) | An option, the underlying, the market | Its price, its Greeks, and whether to exercise now |
 | [`priceStrategy`](#price-a-strategy) | A list of options, the underlying, the market | The same for all of them together, and for each one |
 | [`solveImpliedVolatility`](#find-the-implied-volatility) | An option, the underlying, the market, a market price | The volatility that gives that price |
+| [`createOptionPricer`](#price-at-many-spot-prices) | An option, the underlying, the market | A quick way to its price at any spot price |
 
-Each works by itself. If you do not know the volatility, find it with the third
-and fill it in for the other two.
+Each works by itself. If you do not know the volatility, find it with
+`solveImpliedVolatility` and fill it in for the others.
 
 ## What to fill in
 
@@ -120,7 +122,8 @@ Without `VanillaOption`, TypeScript takes `"put"` for any text and reports that
 `Type 'string' is not assignable to type 'OptionType'`. A list of legs needs
 `StrategyLeg[]` for the same reason. For the underlying and the market the type is
 not needed, but it shows mistakes while you write. An underlying without a
-volatility is an `UnderlyingWithoutVolatility`.
+volatility is an `UnderlyingWithoutVolatility`, and one without a spot price an
+`UnderlyingWithoutSpot`.
 
 ## What you get back
 
@@ -207,6 +210,33 @@ It gives `undefined` when no single volatility fits:
 - Many volatilities fit. That is common for American puts deep in the money, which
   are worth exactly what exercising them pays.
 
+## Price at many spot prices
+
+A chart of an option's price needs it at hundreds of spot prices, and `priceOption`
+would start from the beginning for each. This does the work they share once:
+
+```ts
+import { createOptionPricer } from "option-pricer";
+
+const pricer = createOptionPricer(
+  { type: "put", style: "american", strike: 95, expiration: "2027-01-27" },
+  { volatility: 0.3, dividends: [{ exDate: "2027-01-12", amount: 1 }] },
+  { valuationDate: "2026-12-28", rate: 0.04 },
+);
+
+pricer.priceAt(100); // 1.624
+pricer.priceAt(90); // 6.846
+const chart = [80, 85, 90, 95, 100, 105, 110].map(pricer.priceAt);
+```
+
+- **The prices are those of `priceOption`**, without the Greeks.
+- **Only the spot price is left open.** For another day, volatility or rate, create a
+  new one. A `spot` in the underlying is not needed, and not used.
+- **Any spot price from 0 up will do**, also one that you only know later, as in a
+  search for the price at which you break even.
+- **For a strategy**, create one for each leg, and add up their prices, each times its
+  quantity.
+
 ## Good to know
 
 - **These are prices of a model**, which takes one volatility until the
@@ -238,6 +268,12 @@ Every dividend before the expiration adds to the time of finite differences. Ove
 and a half years, quarterly dividends take about 0.1 seconds, and weekly ones about
 0.6. An implied volatility takes two to four times as long as a price.
 
+`createOptionPricer` reads all prices from one grid around the strike, as every row
+of it is the answer for one share price. Far from the strike the grid ends, and the
+option pays what it is certain to pay, where that can be shown to be right. Any other
+spot price gets a grid of its own. That is rare, and takes as long as one price does
+otherwise: mostly for puts at a spot price close to what the dividends add up to.
+
 ## How it is checked
 
 | Against | Options | Largest difference in price |
@@ -248,6 +284,9 @@ and a half years, quarterly dividends take about 0.1 seconds, and weekly ones ab
 
 - The share price is 100 in all of them, so 0.001 is a tenth of a cent on a $100
   stock.
+- `createOptionPricer` is compared with `priceOption`, for 100 options drawn at random
+  and 20 chosen ones: the difference is below 0.0002. It is also checked against the
+  answers with cash dividends, and every third American one from QuantLib.
 - The Greeks are compared with QuantLib's too, and with prices worked out again
   with one input moved.
 - Strategies are compared with the sums of QuantLib's prices, and with combinations
@@ -280,6 +319,7 @@ npm run check
 | --- | --- |
 | `src/price.ts` | The main way in: `priceOption` and `priceStrategy` |
 | `src/implied-volatility.ts` | `solveImpliedVolatility` |
+| `src/option-pricer.ts` | `createOptionPricer` |
 | `src/method.ts` | Checks what was filled in and picks the method |
 | `src/products` | What an option pays and when, without knowing how it is priced; strategies made of several options |
 | `src/underlying.ts` | The stock or index: spot price, volatility, dividends |

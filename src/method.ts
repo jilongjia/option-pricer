@@ -1,16 +1,22 @@
 import { dayNumber, lastWeekdayBefore, yearsBetween } from "./dates.js";
 import {
   type FiniteDifferenceInputs,
+  type TimedDividend,
   type Valuation,
   blackScholes,
   finiteDifferences,
+  finiteDifferencesAtAnySpot,
   vegaAndRho,
 } from "./engines/index.js";
 import { type Market, checkMarket } from "./market.js";
 import { type OptionType, type VanillaOption, checkVanillaOption } from "./products/index.js";
 import {
+  type Underlying,
+  type UnderlyingWithoutSpot,
   type UnderlyingWithoutVolatility,
+  checkSpot,
   checkUnderlying,
+  checkVolatility,
   dividendsWithin,
 } from "./underlying.js";
 
@@ -23,9 +29,8 @@ export interface Method {
 }
 
 /**
- * Checks what was filled in and picks the method: the formula where
- * there is one, because it is exact and fast, and finite differences otherwise.
- * `name` is what the option is called in messages.
+ * Checks what was filled in and picks the method. `name` is what the option is
+ * called in messages.
  */
 export function methodFor(
   option: VanillaOption,
@@ -33,6 +38,82 @@ export function methodFor(
   market: Market,
   name = "option",
 ): Method {
+  const { hasFormula, ...terms } = termsOf(option, underlying, market, name);
+  const { spot } = underlying;
+  checkSpot(spot);
+  const worthToday = terms.dividends.reduce(
+    (sum, { time, amount }) => sum + amount * Math.exp(-market.rate * time),
+    0,
+  );
+  if (worthToday >= spot) {
+    throw new RangeError(
+      `underlying.dividends until ${name}.expiration add up to more than underlying.spot (${spot}). They are cash per share.`,
+    );
+  }
+
+  if (hasFormula) {
+    const valueAt = (volatility: number) => {
+      const value = blackScholes({ ...terms, spot, volatility });
+      // On the last day, exercising is all that is left to do.
+      const lastDay = option.style === "american" && terms.time === 0;
+      return { ...value, exerciseNow: lastDay && value.price > 0 };
+    };
+    return { priceAt: (volatility) => valueAt(volatility).price, valueAt, precision: 1e-12 };
+  }
+
+  const priceOf = (moved: FiniteDifferenceInputs) => finiteDifferences(moved).price;
+  const inputsAt = (volatility: number) => ({ ...terms, spot, volatility });
+  return {
+    priceAt: (volatility) => priceOf(inputsAt(volatility)),
+    valueAt: (volatility) => {
+      const value = finiteDifferences(inputsAt(volatility));
+      // Where exercising now is best, the price is what that pays, whatever
+      // volatility and rate do.
+      const others = value.exerciseNow
+        ? { vega: 0, rho: 0 }
+        : vegaAndRho(inputsAt(volatility), priceOf);
+      return { ...value, ...others };
+    },
+    precision: 1e-6,
+  };
+}
+
+/**
+ * The same with only the spot price left open, from 0 up: checks what was
+ * filled in, picks the method and does the work that all spot prices share.
+ */
+export function pricesAtAnySpot(
+  option: VanillaOption,
+  underlying: UnderlyingWithoutSpot,
+  market: Market,
+): (spot: number) => number {
+  const { hasFormula, ...terms } = termsOf(option, underlying, market, "option");
+  const { volatility } = underlying;
+  checkVolatility(volatility);
+  return hasFormula
+    ? (spot) => blackScholes({ ...terms, spot, volatility }).price
+    : finiteDifferencesAtAnySpot({ ...terms, volatility });
+}
+
+/** What was filled in, checked, as the engines take it: all but the spot price and the volatility. */
+interface Terms {
+  readonly type: OptionType;
+  readonly strike: number;
+  readonly time: number;
+  readonly rate: number;
+  readonly dividendYield: number;
+  readonly earlyExercise: boolean;
+  readonly dividends: readonly TimedDividend[];
+  /** Whether there is a formula, which is exact and fast. Finite differences do the rest. */
+  readonly hasFormula: boolean;
+}
+
+function termsOf(
+  option: VanillaOption,
+  underlying: Partial<Underlying>,
+  market: Market,
+  name: string,
+): Terms {
   checkVanillaOption(option, name);
   checkUnderlying(underlying);
   checkMarket(market);
@@ -57,51 +138,18 @@ export function methodFor(
       };
     },
   );
-  const worthToday = dividends.reduce(
-    (sum, { time, amount }) => sum + amount * Math.exp(-market.rate * time),
-    0,
-  );
-  if (worthToday >= underlying.spot) {
-    throw new RangeError(
-      `underlying.dividends until ${name}.expiration add up to more than underlying.spot (${underlying.spot}). They are cash per share.`,
-    );
-  }
 
-  const inputs = {
+  const terms = {
     type: option.type,
     strike: option.strike,
     time: yearsBetween(valuationDay, expirationDay),
-    spot: underlying.spot,
     rate: market.rate,
     dividendYield: underlying.dividendYield ?? 0,
+    dividends,
   };
-  const american = option.style === "american";
-  const earlyExercise = american && canPayToExerciseEarly({ ...inputs, dividends });
-
-  if (inputs.time === 0 || (dividends.length === 0 && !earlyExercise)) {
-    const valueAt = (volatility: number) => {
-      const value = blackScholes({ ...inputs, volatility });
-      // On the last day, exercising is all that is left to do.
-      return { ...value, exerciseNow: american && inputs.time === 0 && value.price > 0 };
-    };
-    return { priceAt: (volatility) => valueAt(volatility).price, valueAt, precision: 1e-12 };
-  }
-
-  const priceOf = (moved: FiniteDifferenceInputs) => finiteDifferences(moved).price;
-  const inputsAt = (volatility: number) => ({ ...inputs, volatility, earlyExercise, dividends });
-  return {
-    priceAt: (volatility) => priceOf(inputsAt(volatility)),
-    valueAt: (volatility) => {
-      const value = finiteDifferences(inputsAt(volatility));
-      // Where exercising now is best, the price is what that pays, whatever
-      // volatility and rate do.
-      const others = value.exerciseNow
-        ? { vega: 0, rho: 0 }
-        : vegaAndRho(inputsAt(volatility), priceOf);
-      return { ...value, ...others };
-    },
-    precision: 1e-6,
-  };
+  const earlyExercise = option.style === "american" && canPayToExerciseEarly(terms);
+  const hasFormula = terms.time === 0 || (dividends.length === 0 && !earlyExercise);
+  return { ...terms, earlyExercise, hasFormula };
 }
 
 /**

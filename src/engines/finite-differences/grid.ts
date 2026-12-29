@@ -9,6 +9,10 @@ export function pointsOf({ start, spacing, size }: Grid): Float64Array {
   return Float64Array.from({ length: size }, (_, j) => start + j * spacing);
 }
 
+export function covers(grid: Grid, y: number): boolean {
+  return y >= grid.start && y <= grid.start + (grid.size - 1) * grid.spacing;
+}
+
 /** The index of the grid point at or just before y, away from the edges of the grid. */
 export function cellOf(grid: Grid, y: number): number {
   const index = Math.floor((y - grid.start) / grid.spacing);

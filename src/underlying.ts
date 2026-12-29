@@ -40,6 +40,9 @@ export interface Underlying {
 export type UnderlyingWithoutVolatility = Omit<Underlying, "volatility"> &
   Partial<Pick<Underlying, "volatility">>;
 
+/** An underlying that may leave its spot price out. */
+export type UnderlyingWithoutSpot = Omit<Underlying, "spot"> & Partial<Pick<Underlying, "spot">>;
+
 const UNDERLYING_FIELDS: Fields<Underlying> = {
   spot: true,
   volatility: true,
@@ -49,10 +52,9 @@ const UNDERLYING_FIELDS: Fields<Underlying> = {
 
 const DIVIDEND_FIELDS: Fields<Dividend> = { exDate: true, amount: true };
 
-export function checkUnderlying(underlying: UnderlyingWithoutVolatility): void {
+/** All but the spot price and the volatility, as not every function uses both. */
+export function checkUnderlying(underlying: Partial<Underlying>): void {
   checkObject("underlying", underlying, UNDERLYING_FIELDS);
-  checkPositive("underlying.spot", underlying.spot);
-
   const { dividends, dividendYield } = underlying;
   checkNotNull("underlying.dividends", dividends);
   checkNotNull("underlying.dividendYield", dividendYield);
@@ -75,6 +77,10 @@ export function checkUnderlying(underlying: UnderlyingWithoutVolatility): void {
       );
     }
   }
+}
+
+export function checkSpot(spot: unknown): asserts spot is number {
+  checkPositive("underlying.spot", spot);
 }
 
 export function checkVolatility(
