@@ -7,7 +7,7 @@ The share price drops by the dividend on the ex-dividend date.
 - "integral": the price is an average over the share price on each ex-dividend
   date, worked out here with Gauss-Legendre integration and no grid. This holds
   for European options; for American calls, which with a rate of 0 or more are
-  only ever exercised on the last day before an ex-dividend date; and for
+  only ever exercised on the last weekday before an ex-dividend date; and for
   American puts with one
   dividend that is worth more than the interest on the strike until then, so
   that nobody exercises before it. After it they are worth what QuantLib's most
@@ -51,7 +51,7 @@ def legendre(count):
 
 FINE = legendre(16)
 COARSE = legendre(8)
-# Gauss-Hermite points and weights, for the average of a smooth value over a day.
+# Gauss-Hermite points and weights, for the average of a smooth value over a few days.
 HERMITE = [
     (-2.8569700138728056, 0.0112574113277207),
     (-1.3556261799742659, 0.2220759220056126),
@@ -123,7 +123,8 @@ def average(spot, time, rate, volatility, points, bends, result):
 
 
 def value(sign, spot, strike, time, rate, volatility, dividends, american):
-    """`dividends` holds the years until each one and its amount, the first first."""
+    """`dividends` holds, the first first, the years until each one, how many years
+    before it the last chance to exercise is, and its amount."""
     if spot <= 0:
         # A put pays the strike: at once, or only at expiration.
         wait = 0 if american else time
@@ -133,21 +134,21 @@ def value(sign, spot, strike, time, rate, volatility, dividends, american):
             return put_without_dividends(spot, strike, time, rate, volatility)
         return black_scholes(sign, spot, strike, time, rate, volatility)
 
-    until, amount = dividends[0]
+    until, gap, amount = dividends[0]
     bends = [amount, strike + amount]
     points = COARSE if len(dividends) > 1 else FINE
     if american and sign > 0:
         terms = (strike, time - until, rate, volatility, dividends)
 
-        def day_before(price):
+        def last_chance(price):
             return max(kept_over_drop(price, *terms), price - strike)
 
-        if until - DAY < 1e-9:
-            return day_before(spot)
+        if until - gap < 1e-9:
+            return last_chance(spot)
         bends.append(exercised_above(*terms))
-        return average(spot, until - DAY, rate, volatility, points, bends, day_before)
+        return average(spot, until - gap, rate, volatility, points, bends, last_chance)
 
-    rest = tuple((when - until, cash) for when, cash in dividends[1:])
+    rest = tuple((when - until, *others) for when, *others in dividends[1:])
 
     def after_drop(price):
         return value(
@@ -158,26 +159,26 @@ def value(sign, spot, strike, time, rate, volatility, dividends, american):
 
 
 def kept_over_drop(price, strike, left, rate, volatility, dividends):
-    """An American call the day before an ex-date, if it is not exercised then."""
-    until, amount = dividends[0]
-    rest = tuple((when - until, cash) for when, cash in dividends[1:])
+    """An American call at the last chance before an ex-date, if it is not exercised."""
+    until, gap, amount = dividends[0]
+    rest = tuple((when - until, *others) for when, *others in dividends[1:])
 
     def after_drop(at):
         return value(1, at - amount, strike, left, rate, volatility, rest, True)
 
     if left < 10 * DAY:
         bends = [amount, strike + amount]
-        return average(price, DAY, rate, volatility, COARSE, bends, after_drop)
-    deviation = volatility * math.sqrt(DAY)
-    drift = (rate - volatility * volatility / 2) * DAY
-    return math.exp(-rate * DAY) * sum(
+        return average(price, gap, rate, volatility, COARSE, bends, after_drop)
+    deviation = volatility * math.sqrt(gap)
+    drift = (rate - volatility * volatility / 2) * gap
+    return math.exp(-rate * gap) * sum(
         weight * after_drop(price * math.exp(drift + deviation * z)) for z, weight in HERMITE
     )
 
 
 @functools.cache
 def exercised_above(strike, *terms):
-    """The share price from which exercising the call the day before is best."""
+    """The share price from which exercising the call at the last chance is best."""
     low, high = strike, strike * 1e4
     if kept_over_drop(high, strike, *terms) > high - strike:
         return high
@@ -223,10 +224,18 @@ MARKETS = [
     (30, [(29, 1.0)], 0.04, 0.3),
     (182, [(45, 0.5), (136, 0.5)], 0.04, 0.2),
     (365, [(180, 7.0)], 0.06, 0.3),
-    (365, [(90, 2.0), (270, 2.0)], 0.02, 0.6),
+    (365, [(91, 2.0), (270, 2.0)], 0.02, 0.6),
     (1095, [(400, 25.0)], 0.05, 0.4),
 ]
 STRIKES = [80.0, 95.0, 100.0, 120.0]
+
+
+def last_weekday_before(day):
+    """Options can only be exercised while the market is open."""
+    day -= 1
+    while (VALUATION + datetime.timedelta(days=day)).weekday() >= 5:
+        day -= 1
+    return day
 
 
 def date(days):
@@ -244,7 +253,9 @@ def case(market, strike, kind, style):
         price = quantlib(sign, strike, days, rate, volatility, dividends, True, 4000)
     else:
         method = "integral"
-        timed = tuple((day / 365, cash) for day, cash in dividends)
+        timed = tuple(
+            (day / 365, (day - last_weekday_before(day)) / 365, cash) for day, cash in dividends
+        )
         price = value(sign, SPOT, strike, days / 365, rate, volatility, timed, american)
     return {
         "method": method,

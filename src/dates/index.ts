@@ -28,6 +28,18 @@ export function dayNumber(name: string, date: unknown): number {
   throw new RangeError(`${name} must be a date written as "YYYY-MM-DD", but is ${show(date)}.`);
 }
 
+/** The last day before `day` that is not a Saturday or Sunday. */
+export function lastWeekdayBefore(day: number): number {
+  let before = day - 1;
+  while (isWeekend(before)) before -= 1;
+  return before;
+}
+
+function isWeekend(day: number): boolean {
+  const weekday = new Date(day * MILLISECONDS_PER_DAY).getUTCDay();
+  return weekday === 0 || weekday === 6;
+}
+
 /** Calendar days divided by 365, the convention known as Actual/365 Fixed. */
 export function yearsBetween(fromDay: number, toDay: number): number {
   return (toDay - fromDay) / DAYS_PER_YEAR;

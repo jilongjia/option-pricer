@@ -24,10 +24,11 @@ export interface Underlying {
   readonly volatility: number;
   /**
    * Cash dividends, for a stock. The share price drops by the amount on the
-   * ex-date, and the day before is the last chance to exercise an American
-   * option ahead of it. Dividends outside the option's life are ignored,
-   * so one list serves options with different expirations. With neither this
-   * nor `dividendYield`, no dividends are assumed.
+   * ex-date, and the last day before it that is not a Saturday or Sunday is
+   * the last chance to exercise an American option ahead of it. Dividends
+   * outside the option's life are ignored, so one list serves options with
+   * different expirations. With neither this nor `dividendYield`, no dividends
+   * are assumed.
    */
   readonly dividends?: readonly Dividend[] | undefined;
   /** Average yearly dividend yield, continuously compounded, for an index: 0.015 is 1.5%. */

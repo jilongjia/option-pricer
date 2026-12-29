@@ -1,4 +1,4 @@
-import { DAYS_PER_YEAR, dayNumber, yearsBetween } from "./dates/index.js";
+import { DAYS_PER_YEAR, dayNumber, lastWeekdayBefore, yearsBetween } from "./dates/index.js";
 import {
   type FiniteDifferenceInputs,
   type Valuation,
@@ -159,8 +159,9 @@ export function methodFor(
       const exDay = dayNumber("underlying.dividends", exDate);
       return {
         time: yearsBetween(valuationDay, exDay),
-        // Whoever holds the share on the day before the ex-date gets the dividend.
-        lastExercise: yearsBetween(valuationDay, exDay - 1),
+        // Whoever exercises before the ex-date gets the dividend, and that takes
+        // an open market. On a weekend, the answer is as if it were open.
+        lastExercise: yearsBetween(valuationDay, Math.max(valuationDay, lastWeekdayBefore(exDay))),
         amount,
       };
     },

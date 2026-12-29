@@ -55,6 +55,36 @@ describe("the ex-dividend date", () => {
     expect(priceOption({ ...put, strike: 130 }, ...apart(inputs)).exerciseNow).toBe(false);
   });
 
+  describe("the last chance to exercise a call before it is the last day the market is open", () => {
+    const exercise = (exDate: string, valuationDate: string) => {
+      const inputs = { ...base, valuationDate, dividends: [{ exDate, amount: 1 }] };
+      return priceOption({ ...call, strike: 80 }, ...apart(inputs)).exerciseNow;
+    };
+
+    test("on a Tuesday, that is Monday", () => {
+      expect(exercise("2027-01-12", "2027-01-08")).toBe(false);
+      expect(exercise("2027-01-12", "2027-01-11")).toBe(true);
+      expect(exercise("2027-01-12", "2027-01-12")).toBe(false);
+    });
+
+    test("on a Monday, that is Friday", () => {
+      expect(exercise("2027-01-11", "2027-01-07")).toBe(false);
+      expect(exercise("2027-01-11", "2027-01-08")).toBe(true);
+      expect(exercise("2027-01-11", "2027-01-11")).toBe(false);
+    });
+
+    test("on the weekend in between, the answer is as if the market were open", () => {
+      expect(exercise("2027-01-11", "2027-01-09")).toBe(true);
+      expect(exercise("2027-01-11", "2027-01-10")).toBe(true);
+    });
+
+    test("after a holiday, the day after the last open one can be filled in as the ex-date", () => {
+      // The market is closed on Monday, 2027-01-18.
+      expect(exercise("2027-01-16", "2027-01-14")).toBe(false);
+      expect(exercise("2027-01-16", "2027-01-15")).toBe(true);
+    });
+  });
+
   test("today, the price has dropped already", () => {
     expect(priceOption(put, ...apart(large("2026-12-28")))).toEqual(priceOption(put, ...apart(base)));
   });

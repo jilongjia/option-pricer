@@ -118,8 +118,9 @@ For the put above:
 - **For the buyer.** For an option you sold, change the sign.
 - **Not rounded.** The numbers above are, to fit.
 - **`exerciseNow` is about the valuation date only.** For a call on a stock that
-  pays dividends, look again on the day before each ex-dividend date: that is the
-  last chance to exercise ahead of the dividend, and often the only day it pays.
+  pays dividends, look again on the last trading day before each ex-dividend date:
+  that is the last chance to exercise ahead of the dividend, and often the only day
+  it pays. For an ex-dividend date on a Monday, that is the Friday before.
 
 ## Price a strategy
 
@@ -191,6 +192,11 @@ It gives `undefined` when no single volatility fits:
 - **Time is counted in whole calendar days**, 365 to a year. In the last days that is
   coarse: with one day left, the price can be off by a tenth or more. On the
   expiration date itself, an option is worth only what exercising it pays.
+- **Options can only be exercised while the market is open.** Ahead of a dividend,
+  Saturdays and Sundays are left out, but holidays are not known. If the market is
+  closed on the weekday before an ex-dividend date, fill in the day after the last
+  trading day as `exDate`. On a day that the market is closed, `exerciseNow` answers
+  as if it were open.
 - **On an ex-dividend date the share price drops by the dividend.** Theta does not
   count that drop. The day before, it says how the price changes if the share opens
   lower by the dividend, as expected, and not if it stays where it is.
