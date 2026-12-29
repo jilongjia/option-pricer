@@ -293,3 +293,7 @@ npm run check
 ## License
 
 [MIT](LICENSE)
+
+Made by Jilong Jia, who also builds [Seek Returns](https://seekreturns.com/). It has
+free [options and finance calculators](https://seekreturns.com/en/calculators) that
+you can use without writing code.
