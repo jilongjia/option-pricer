@@ -1,7 +1,6 @@
 {
   "name": "optionpricer",
   "version": "0.1.0",
-  "private": true,
   "description": "Option pricing in TypeScript for options on stocks and stock indices: early exercise, dated cash dividends, Greeks and implied volatility.",
   "keywords": [
     "options",
@@ -46,7 +45,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run format:check && npm test && npm run build"
+    "check": "npm run typecheck && npm run format:check && npm test && npm run build",
+    "prepublishOnly": "npm run check"
   },
   "devDependencies": {
     "prettier": "3.10.3",

@@ -12,16 +12,16 @@ It has no dependencies and needs nothing that only Node.js has. Its prices are
 [checked](#how-it-is-checked) against more than 800 answers from QuantLib, a widely
 used open-source pricing library, and against other sources.
 
-> **Early days.** It is not on npm yet, so it cannot be installed from there, and
-> names may still change.
+> **Early days.** While versions start with 0, names and behavior may still change.
+> The [changelog](CHANGELOG.md) says what changed in each version.
 
 ## Quick start
-
-Once it is on npm (in Node.js, it needs version 22.12 or later):
 
 ```bash
 npm install optionpricer
 ```
+
+In Node.js, it needs version 22.12 or later.
 
 A put with strike 95 and 30 days left, on a stock at 100 that pays a dividend of 1
 on the way:

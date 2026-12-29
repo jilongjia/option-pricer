@@ -4,7 +4,7 @@ What changed in each version, the newest first. While versions start with 0, nam
 and behavior may still change: from 0.1 to 0.2 your code may have to change, from
 0.1.0 to 0.1.1 it should not.
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2026-12-29)
 
 The first version.
 
