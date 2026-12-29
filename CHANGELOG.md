@@ -4,9 +4,9 @@ What changed in each version, the newest first. While versions start with 0, nam
 and behavior may still change: from 0.1 to 0.2 your code may have to change, from
 0.1.0 to 0.1.1 it should not.
 
-## Not released yet
+## 0.1.2 (2026-12-30)
 
-- `createOptionPricer` takes well under a millisecond for hundreds of prices at a
+- `createOptionPricer` takes about a millisecond or less for hundreds of prices at a
   volatility of 0, where it took about half a second for American puts.
 - Prices at a volatility of 0 are exact, from `priceOption`, `priceStrategy` and
   `createOptionPricer`. With a strike of 100, they could be off by up to 0.0004, and
