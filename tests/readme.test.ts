@@ -57,8 +57,10 @@ describe("the examples give what their comments say", () => {
     ["Quick start", 0, ["result.price", "result.delta", "result.exerciseNow"]],
     ["with types", 1, ["price"]],
     ["a strategy", 2, ["result.price", "result.theta", "result.legs[1].price"]],
-    ["implied volatility", 3, ["volatility"]],
-    ["many spot prices", 4, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
+    ["a binary option", 3, ["result.price", "result.delta"]],
+    ["a binary option from two ordinary ones", 4, ["result.price"]],
+    ["implied volatility", 5, ["volatility"]],
+    ["many spot prices", 6, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
   ] as const)("%s", (_name, index, names) => {
     const { claims } = run(examples[index]!);
     expect(claims.map(({ name }) => name)).toEqual(names);
@@ -66,7 +68,7 @@ describe("the examples give what their comments say", () => {
   });
 
   test("there are no others", () => {
-    expect(examples).toHaveLength(5);
+    expect(examples).toHaveLength(7);
   });
 });
 
@@ -78,6 +80,21 @@ test("the table of what comes back is the Quick start's result", () => {
   const result = run(blocks("ts")[0]!).result as Record<string, unknown>;
   expect(rows.map(([name]) => name)).toEqual(Object.keys(result));
   for (const [name, said] of rows) expect(written(result[name], said), name).toBe(said);
+});
+
+test("the delta of a binary option on its last day but one", () => {
+  const said = /The delta above is (\S+) with 30 days left, and (\S+) with one day left/.exec(
+    readme,
+  )!;
+  const at = (valuationDate: string) =>
+    api.priceOption(
+      { type: "call", style: "european", strike: 100, expiration: "2027-01-27", payout: 100 },
+      { spot: 100, volatility: 0.3 },
+      { valuationDate, rate: 0.04 },
+    ).delta;
+  expect([at("2026-12-28"), at("2027-01-26")].map((delta) => delta.toFixed(2))).toEqual(
+    said.slice(1),
+  );
 });
 
 test("the errors it shows are the ones that come", () => {

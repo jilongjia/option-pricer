@@ -1,14 +1,22 @@
 import { DAYS_PER_YEAR } from "./dates.js";
 import type { Market } from "./market.js";
 import { type Method, methodFor } from "./method.js";
-import { type StrategyLeg, type VanillaOption, checkStrategy } from "./products/index.js";
+import {
+  type BinaryOption,
+  type StrategyLeg,
+  type VanillaOption,
+  checkStrategy,
+} from "./products/index.js";
 import {
   type Underlying,
   type UnderlyingWithoutVolatility,
   checkVolatility,
 } from "./underlying.js";
 
-/** What an option is worth to its buyer, per share, and how that changes. */
+/**
+ * What an option is worth to its buyer, and how that changes: per share, or in
+ * the unit of the payout for a binary option.
+ */
 export interface OptionResult {
   readonly price: number;
   /** Change of the price when the spot price rises by 1. */
@@ -32,7 +40,7 @@ export interface OptionResult {
  * the change it describes, not the exact change.
  */
 export function priceOption(
-  option: VanillaOption,
+  option: VanillaOption | BinaryOption,
   underlying: Underlying,
   market: Market,
 ): OptionResult {

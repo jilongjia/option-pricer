@@ -4,6 +4,15 @@ What changed in each version, the newest first. While versions start with 0, nam
 and behavior may still change: from 0.1 to 0.2 your code may have to change, from
 0.1.0 to 0.1.1 it should not.
 
+## Not released yet
+
+- Binary options, which pay a fixed amount or nothing at expiration: an option with a
+  `payout` is one. `priceOption`, `priceStrategy` and `createOptionPricer` take them,
+  with cash dividends too.
+- In TypeScript, `BinaryOption` is new, and `StrategyLeg` is now a type that allows
+  both kinds of option. It was an interface, so an interface of your own that extends
+  it has to become a type as well.
+
 ## 0.1.2 (2026-12-30)
 
 - `createOptionPricer` takes about a millisecond or less for hundreds of prices at a

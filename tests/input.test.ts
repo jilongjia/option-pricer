@@ -54,6 +54,7 @@ describe("something missing", () => {
   test("null counts as missing, unless the field is optional", () => {
     const optional = "is null. It is optional, so leave it out if there is none.";
     expect(message({ underlying: { spot: null } })).toBe("underlying.spot is missing.");
+    expect(message({ option: { payout: null } })).toBe(`option.payout ${optional}`);
     expect(message({ underlying: { dividends: null } })).toBe(`underlying.dividends ${optional}`);
     expect(message({ underlying: { dividendYield: null } })).toBe(
       `underlying.dividendYield ${optional}`,
@@ -95,6 +96,12 @@ describe("something wrong", () => {
       { option: { expiration: "2026-12-27" } },
       "option.expiration (2026-12-27) is before market.valuationDate (2026-12-28).",
     ],
+    [{ option: { payout: 0 } }, "option.payout must be above 0, but is 0."],
+    [{ option: { payout: "10" } }, 'option.payout must be a number, but is "10".'],
+    [
+      { option: { payout: 10, style: "american" } },
+      'option.style is "american", but an option with a payout can only be "european".',
+    ],
     [{ underlying: { spot: NaN } }, "underlying.spot must be a number, but is NaN."],
     [{ underlying: { spot: -5 } }, "underlying.spot must be above 0, but is -5."],
     [
@@ -132,7 +139,7 @@ describe("something wrong", () => {
 });
 
 describe("a field that is not known", () => {
-  const ofOption = "The fields of option are type, style, strike, expiration.";
+  const ofOption = "The fields of option are type, style, strike, expiration, payout.";
   const ofUnderlying = "The fields of underlying are spot, volatility, dividends, dividendYield.";
   const ofMarket = "The fields of market are valuationDate, rate.";
   test.each([
@@ -165,7 +172,11 @@ describe("a field that is not known", () => {
   test("undefined counts as not given, whatever the field is called", () => {
     const more = { dividendYeild: undefined, dividends: undefined, dividendYield: undefined };
     expect(
-      priceOption({ ...option, note: undefined } as never, { ...underlying, ...more }, market),
+      priceOption(
+        { ...option, note: undefined, payout: undefined } as never,
+        { ...underlying, ...more },
+        market,
+      ),
     ).toEqual(priceOption(option, underlying, market));
   });
 

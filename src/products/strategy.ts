@@ -1,5 +1,7 @@
 import { type Fields, checkGiven, checkNotNull, checkNumber } from "../checks.js";
-import { VANILLA_FIELDS, type VanillaOption, checkVanillaOption } from "./vanilla.js";
+import type { BinaryOption } from "./binary.js";
+import { OPTION_FIELDS, checkOption } from "./check.js";
+import type { VanillaOption } from "./vanilla.js";
 
 /**
  * One leg of a strategy: an option, and how many of it are held.
@@ -7,7 +9,9 @@ import { VANILLA_FIELDS, type VanillaOption, checkVanillaOption } from "./vanill
  * A strategy is a list of these, such as the four legs of an iron condor. There
  * is no separate function for each named strategy.
  */
-export interface StrategyLeg extends VanillaOption {
+export type StrategyLeg = (VanillaOption | BinaryOption) & Holding;
+
+interface Holding {
   /** How many options: above 0 for bought, below 0 for sold. */
   readonly quantity: number;
   /**
@@ -18,7 +22,11 @@ export interface StrategyLeg extends VanillaOption {
   readonly volatility?: number | undefined;
 }
 
-const LEG_FIELDS: Fields<StrategyLeg> = { ...VANILLA_FIELDS, quantity: true, volatility: true };
+const LEG_FIELDS: Fields<VanillaOption & BinaryOption & Holding> = {
+  ...OPTION_FIELDS,
+  quantity: true,
+  volatility: true,
+};
 
 export function checkStrategy(legs: readonly StrategyLeg[]): void {
   checkGiven("legs", legs);
@@ -27,7 +35,7 @@ export function checkStrategy(legs: readonly StrategyLeg[]): void {
   }
   legs.forEach((leg: StrategyLeg, index) => {
     const name = `legs[${index}]`;
-    checkVanillaOption(leg, name, LEG_FIELDS);
+    checkOption(leg, name, LEG_FIELDS);
     checkNotNull(`${name}.volatility`, leg.volatility);
     checkNumber(`${name}.quantity`, leg.quantity);
     if (leg.quantity === 0) {

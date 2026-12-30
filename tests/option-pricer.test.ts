@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  type BinaryOption,
   type Market,
   type UnderlyingWithoutSpot,
   type VanillaOption,
@@ -23,9 +24,19 @@ const underlying = { volatility: 0.3 };
 const stock = { volatility: 0.3, dividends: [{ exDate: "2027-02-08", amount: 1 }] };
 
 const european = (option: VanillaOption): VanillaOption => ({ ...option, style: "european" });
+const binary = (option: VanillaOption): BinaryOption => ({
+  ...option,
+  style: "european",
+  payout: 100,
+});
 
 /** The price that the option gets by itself, without the Greeks, which take most of the time. */
-function alone(option: VanillaOption, inputs: UnderlyingWithoutSpot, spot: number, on = market) {
+function alone(
+  option: VanillaOption | BinaryOption,
+  inputs: UnderlyingWithoutSpot,
+  spot: number,
+  on = market,
+) {
   return methodFor(option, { ...inputs, spot }, on).priceAt(inputs.volatility);
 }
 
@@ -40,7 +51,7 @@ const quarterly = (count: number, amount: number) =>
   }));
 
 describe("the prices are those that each spot price gets by itself", () => {
-  test.each<[string, VanillaOption, UnderlyingWithoutSpot]>([
+  test.each<[string, VanillaOption | BinaryOption, UnderlyingWithoutSpot]>([
     ["a put", put, underlying],
     ["a call, by the formula", call, underlying],
     ["a European put, by the formula", european(put), underlying],
@@ -48,6 +59,14 @@ describe("the prices are those that each spot price gets by itself", () => {
     ["a put with a dividend", put, stock],
     ["a European call with a dividend", european(call), stock],
     ["a European put with a dividend", european(put), stock],
+    ["a binary call, by the formula", binary(call), underlying],
+    ["a binary call with a dividend", binary(call), stock],
+    ["a binary put with a dividend", binary(put), stock],
+    [
+      "a binary put on a share nearly used up by its dividends",
+      binary({ ...put, expiration: "2027-12-28" }),
+      { volatility: 0.3, dividends: quarterly(3, 15) },
+    ],
     ["a put that ends tomorrow", { ...put, expiration: "2026-12-29" }, underlying],
     [
       "a call two days before the end, with a dividend tomorrow",
@@ -115,6 +134,16 @@ describe("the prices are those that each spot price gets by itself", () => {
       }
     }
   });
+
+  test("binary options too: 40 of them", SLOW, () => {
+    for (const { option, inputs, on, spots } of drawn(40, 2028)) {
+      const { priceAt } = createOptionPricer(binary(option), inputs, on);
+      for (const spot of spots) {
+        const error = Math.abs(priceAt(spot) - alone(binary(option), inputs, spot, on));
+        expect(error, JSON.stringify({ spot, option, inputs, on })).toBeLessThan(0.0002);
+      }
+    }
+  });
 });
 
 describe("without volatility, when the share price can only move in one way", () => {
@@ -135,6 +164,13 @@ describe("without volatility, when the share price can only move in one way", ()
     const after = later(100, 42) + later(1, 42) - 100;
     expect(createOptionPricer(call, paying, market).priceAt(100)).toBeCloseTo(before, 10);
     expect(createOptionPricer(put, paying, market).priceAt(100)).toBeCloseTo(after, 10);
+  });
+
+  test("a binary option pays if the share is at the strike or above, less its dividends", () => {
+    const { priceAt } = createOptionPricer(binary(call), paying, market);
+    const strike = later(100, 90) + later(1, 42);
+    expect(priceAt(strike - 0.001)).toBe(0);
+    expect(priceAt(strike + 0.001)).toBeCloseTo(later(100, 90), 10);
   });
 
   test("a European option waits until expiration", () => {

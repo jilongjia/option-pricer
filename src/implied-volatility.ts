@@ -2,7 +2,7 @@ import { MAX_VOLATILITY, checkNotNegative } from "./checks.js";
 import type { Market } from "./market.js";
 import { findRoot } from "./math/index.js";
 import { methodFor } from "./method.js";
-import type { VanillaOption } from "./products/index.js";
+import { type VanillaOption, isBinary } from "./products/index.js";
 import type { UnderlyingWithoutVolatility } from "./underlying.js";
 
 /**
@@ -14,6 +14,8 @@ import type { UnderlyingWithoutVolatility } from "./underlying.js";
  * - the price is that, to within rounding, so that many volatilities fit, or
  * - the price is above what the option is worth at a volatility of 1000%.
  *
+ * Binary options are refused: the same price often fits two volatilities.
+ *
  * It is `undefined` and not `null`, because `null` counts as 0 in a sum and
  * would pass for a real answer.
  */
@@ -24,6 +26,11 @@ export function solveImpliedVolatility(
   marketPrice: number,
 ): number | undefined {
   const { priceAt, precision } = methodFor(option, underlying, market);
+  if (isBinary(option)) {
+    throw new TypeError(
+      "option.payout is given, but solveImpliedVolatility does not take binary options, as the same price often fits two volatilities.",
+    );
+  }
   checkNotNegative("marketPrice", marketPrice);
 
   // What is left of a price this close to the lowest possible one is mostly

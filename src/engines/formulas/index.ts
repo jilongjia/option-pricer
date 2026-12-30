@@ -1,2 +1,3 @@
-/** Closed formulas, for the products that have one (European options first). */
+/** Closed formulas, for European options without cash dividends. */
 export * from "./black-scholes.js";
+export * from "./cash-or-nothing.js";

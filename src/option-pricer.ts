@@ -1,12 +1,12 @@
 import { checkNotNegative } from "./checks.js";
 import type { Market } from "./market.js";
 import { pricesAtAnySpot } from "./method.js";
-import type { VanillaOption } from "./products/index.js";
+import type { BinaryOption, VanillaOption } from "./products/index.js";
 import type { UnderlyingWithoutSpot } from "./underlying.js";
 
 /** One option, ready to be priced at many spot prices. */
 export interface OptionPricer {
-  /** The price of the option, per share, at this spot price, from 0 up. */
+  /** The price of the option at this spot price, from 0 up. It is in the unit of `priceOption`. */
   readonly priceAt: (spot: number) => number;
 }
 
@@ -19,7 +19,7 @@ export interface OptionPricer {
  * it has, and is worth nothing afterwards.
  */
 export function createOptionPricer(
-  option: VanillaOption,
+  option: VanillaOption | BinaryOption,
   underlying: UnderlyingWithoutSpot,
   market: Market,
 ): OptionPricer {

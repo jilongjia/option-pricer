@@ -63,7 +63,7 @@ export function finiteDifferences(
 function onePass(inputs: FiniteDifferenceInputs, spaces: number, steps: number): GridValuation {
   const { strike, time, spot, rate } = inputs;
   const terms = termsOf(inputs);
-  const { growth, reach, deviation } = terms;
+  const { unit, growth, reach, deviation } = terms;
   const today = Math.log(spot / strike) + growth * time;
   const spacing = (2 * reach) / spaces;
   const grids = gridsAround(
@@ -76,14 +76,13 @@ function onePass(inputs: FiniteDifferenceInputs, spaces: number, steps: number):
   const { grid, values, exercised } = fillTable(terms, grids, steps);
 
   const { value, slope, curvature } = readAt(values, grid, today);
-  const discount = strike * Math.exp(-rate * time);
   const variance = (deviation * deviation) / time;
   const cell = cellOf(grid, today);
   return {
-    price: discount * value,
-    delta: (discount * slope) / spot,
-    gamma: (discount * (curvature - slope)) / (spot * spot),
-    theta: discount * (rate * value - growth * slope - (variance / 2) * (curvature - slope)),
+    price: unit * value,
+    delta: (unit * slope) / spot,
+    gamma: (unit * (curvature - slope)) / (spot * spot),
+    theta: unit * (rate * value - growth * slope - (variance / 2) * (curvature - slope)),
     exerciseNow: exercised[cell] === 1 && exercised[cell + 1] === 1,
   };
 }

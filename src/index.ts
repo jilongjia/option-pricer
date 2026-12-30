@@ -5,7 +5,13 @@
 export { type OptionResult, type StrategyResult, priceOption, priceStrategy } from "./price.js";
 export { solveImpliedVolatility } from "./implied-volatility.js";
 export { type OptionPricer, createOptionPricer } from "./option-pricer.js";
-export type { OptionStyle, OptionType, StrategyLeg, VanillaOption } from "./products/index.js";
+export type {
+  BinaryOption,
+  OptionStyle,
+  OptionType,
+  StrategyLeg,
+  VanillaOption,
+} from "./products/index.js";
 export type {
   Dividend,
   Underlying,

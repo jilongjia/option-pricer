@@ -15,7 +15,7 @@ import {
 /** How many times its usual reach a grid is made taller to one side at most. */
 const TALLEST = 8;
 
-/** How far apart the highest and the lowest possible price may be to count as one, in strikes. */
+/** How far off the certain price may be to be taken, in strikes or payouts. */
 const CERTAIN = 1e-7;
 
 /**
@@ -40,9 +40,9 @@ export function finiteDifferencesAtAnySpot(
   inputs: TableInputs,
   { spaces, steps }: Resolution = RESOLUTION,
 ): (spot: number) => number {
-  const { strike, time, rate, earlyExercise } = inputs;
+  const { strike, time, earlyExercise, payout } = inputs;
   const terms = termsOf(inputs);
-  const { sign, growth } = terms;
+  const { sign, unit, growth } = terms;
   const certainAt = (spot: number) => certainPrice(terms, spot);
   // Without volatility nothing else can happen.
   if (inputs.volatility === 0) return certainAt;
@@ -51,24 +51,25 @@ export function finiteDifferencesAtAnySpot(
     fillTable(terms, gridsAroundStrike(terms, spaces), steps);
   const fine = fill(spaces, steps);
   const coarse = fill(spaces / 2, steps / 2);
-  const discount = strike * Math.exp(-rate * time);
   const forwardOf = (spot: number) => (spot / strike) * Math.exp(growth * time);
 
   /**
-   * The most an option can be worth at a spot price off the table, going by the
-   * nearest price on it: its value never moves by more than the share price does,
-   * and a put is worth most at a share price of 0.
+   * How far off the certain price may be at most at a spot price off the table,
+   * going by the nearest price on it: the value never moves by more than the share
+   * price does, and a put is worth most at a share price of 0. That of a binary
+   * option lies between the certain price and the one on the table.
    */
-  const most = (spot: number) => {
+  const doubt = (spot: number, certain: number) => {
     const { grid, values } = fine;
     const middle = grid.start + ((grid.size - 1) * grid.spacing) / 2;
     const edge = Math.log(forwardOf(spot)) < middle ? 0 : grid.size - 1;
     const beyond = spot - strike * Math.exp(grid.start + edge * grid.spacing - growth * time);
-    const value = discount * values[edge]!;
+    const value = unit * values[edge]!;
+    if (payout !== undefined) return Math.abs(value - certain);
     // With a yield below 0, it can move by slightly more than the share price.
     const pace = Math.max(1, Math.exp(-inputs.dividendYield * time));
     const bound = value + pace * Math.max(0, sign * beyond);
-    return sign < 0 ? Math.min(bound, certainAt(0)) : bound;
+    return (sign < 0 ? Math.min(bound, certainAt(0)) : bound) - certain;
   };
 
   return (spot) => {
@@ -80,10 +81,10 @@ export function finiteDifferencesAtAnySpot(
         if (fine.exercised[cell] === 1 && fine.exercised[cell + 1] === 1) return payoff;
         const value = readAt(fine.values, fine.grid, y).value;
         const error = (value - readAt(coarse.values, coarse.grid, y).value) / 3;
-        return Math.max(0, payoff, discount * (value + error));
+        return Math.max(0, payoff, unit * (value + error));
       }
       const certain = certainAt(spot);
-      if (most(spot) - certain <= CERTAIN * strike) return certain;
+      if (doubt(spot, certain) <= CERTAIN * (payout ?? strike)) return certain;
     }
     return finiteDifferences({ ...inputs, spot }, { spaces, steps }).price;
   };
@@ -92,11 +93,11 @@ export function finiteDifferencesAtAnySpot(
 /**
  * Whether the dividends may use up the share price, or may just not. The price
  * then stops at 0, and what a put is worth depends on how likely that is. A call
- * is worth nothing there either way.
+ * is worth nothing there either way, and a binary put its payout.
  */
 function mayRunOut(terms: TableTerms, y: number, bottom: number): boolean {
-  const { sign, drops, deviation } = terms;
-  if (sign > 0 || drops.length === 0) return false;
+  const { sign, drops, deviation, payout } = terms;
+  if (sign > 0 || payout !== undefined || drops.length === 0) return false;
   if (y < Math.log(drops[0]!.amount) - away(CLEAR_OF_BOTTOM, deviation)) return false;
   return (
     y < zeroWithin(terms, CLEAR_OF_ZERO) ||

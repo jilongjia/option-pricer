@@ -6,11 +6,12 @@ Prices options on stocks and stock indices, in TypeScript and JavaScript.
 - **Cash dividends on their dates**, or an average yield for an index.
 - **Greeks** in the units that brokers show, and whether to exercise now.
 - **Strategies** of several options, such as an iron condor.
+- **Binary options**, which pay a fixed amount or nothing.
 - **Implied volatility** from a market price.
 - **Many share prices at once**, for charts: hundreds in a few hundredths of a second.
 
 It has no dependencies and needs nothing that only Node.js has. Its prices are
-[checked](#how-it-is-checked) against more than 800 answers from QuantLib, a widely
+[checked](#how-it-is-checked) against more than 1,100 answers from QuantLib, a widely
 used open-source pricing library, and against other sources.
 
 > **Early days.** While versions start with 0, names and behavior may still change.
@@ -66,6 +67,7 @@ Each works by itself. If you do not know the volatility, find it with
 | `style` | `"american"`, which can be exercised on any day, or `"european"`, only on the last. Options on single US stocks are American; many on indices are European |
 | `strike` | The strike price |
 | `expiration` | The last day of the option |
+| `payout` | Only for a [binary option](#price-a-binary-option): what it pays if it does |
 
 **The underlying**
 
@@ -103,7 +105,7 @@ is not in these tables, as it is usually misspelled or in the wrong place:
 
 ```text
 market.rate is 4, which means 400%. Write 4% as 0.04.
-option.dividends is not a known field. The fields of option are type, style, strike, expiration.
+option.dividends is not a known field. The fields of option are type, style, strike, expiration, payout.
 ```
 
 **In TypeScript**, name the type of an option that you keep in a variable:
@@ -183,6 +185,65 @@ result.legs[1].price; // 1.821: the put with strike 95, by itself
 - **Expirations** may differ too, but all legs are on the same stock or index.
 - **Shares cannot be a leg.** For a covered call, add the share yourself: `spot` to
   the price and 1 to delta.
+
+## Price a binary option
+
+A binary option, also called a digital option, pays a fixed amount or nothing. Give
+the option a `payout`, and it is one. This call pays 100 if the stock is at 100 or
+higher on the last day:
+
+```ts
+import { priceOption } from "option-pricer";
+
+const result = priceOption(
+  { type: "call", style: "european", strike: 100, expiration: "2027-01-27", payout: 100 },
+  { spot: 100, volatility: 0.3 },
+  { valuationDate: "2026-12-28", rate: 0.04 },
+);
+
+result.price; // 49.65
+result.delta; // 4.62
+```
+
+- **The price is in the unit of `payout`.** Fill in what one contract pays, and you
+  get the price of one contract. Do not multiply it by 100 again.
+- **A call pays at the strike or above it, a put below it.** Only the last day
+  counts, so `style` has to be `"european"`.
+- **Vega, theta and gamma can be above or below 0.** As a rule, an option that would
+  pay as things stand gains when time passes and loses when volatility rises. For one
+  that would not pay, it is the other way round.
+- **Delta and gamma get very large** in the last days if the stock is near the
+  strike. The delta above is 4.62 with 30 days left, and 25.40 with one day left.
+- **It works in `priceStrategy` and `createOptionPricer` too**, but not in
+  `solveImpliedVolatility`: the same price often fits two volatilities.
+- **In TypeScript**, the type is `BinaryOption`. It reports a `payout` that you forgot;
+  without one, the option is priced as an ordinary one.
+
+**The price can differ from the market's** when the volatility comes from the market.
+Take that of an ordinary option with the same strike and expiration. It gives the
+right price for that option, but does not say how likely the stock is to end above
+the strike. That also depends on how volatility changes from strike to strike.
+
+To count that in, build the binary option from two ordinary ones, with strikes just
+below and just above and a volatility for each. The quantity is the payout divided by
+the distance between the strikes. Here volatility falls by 0.4 percentage points when
+the strike rises by 1:
+
+```ts
+import { priceStrategy } from "option-pricer";
+
+const expiration = "2027-01-27";
+const result = priceStrategy(
+  [
+    { quantity: 100, type: "call", style: "european", strike: 99.5, expiration, volatility: 0.302 },
+    { quantity: -100, type: "call", style: "european", strike: 100.5, expiration, volatility: 0.298 },
+  ],
+  { spot: 100 },
+  { valuationDate: "2026-12-28", rate: 0.04 },
+);
+
+result.price; // 54.20
+```
 
 ## Find the implied volatility
 
@@ -283,11 +344,13 @@ share price can only move in one way, and no grid is needed.
 | QuantLib, European | 450 | below 0.0000000001 |
 | QuantLib, American without cash dividends | 375 | below 0.001, and below 0.0001 for 95% of them |
 | With cash dividends: a second method written for this check (104), and QuantLib (8) | 112 | below 0.0002 |
+| QuantLib, binary without cash dividends | 288 | below 0.0000000001 |
+| Binary with cash dividends: a second method written for this check | 56 | below 0.00001 |
 
 - The share price is 100 in all of them, so 0.001 is a tenth of a cent on a $100
-  stock.
-- `createOptionPricer` is compared with `priceOption`, for 100 options drawn at random
-  and 20 chosen ones: the difference is below 0.0002. It is also checked against the
+  stock. The binary options pay 10.
+- `createOptionPricer` is compared with `priceOption`, for 140 options drawn at random
+  and 24 chosen ones: the difference is below 0.0002. It is also checked against the
   answers with cash dividends, and every third American one from QuantLib.
 - The Greeks are compared with QuantLib's too, and with prices worked out again
   with one input moved.
@@ -302,8 +365,9 @@ The answers and where they are from are in [`tests/reference`](tests/reference).
 
 ## Scope
 
-Digital and barrier options are planned. Options on interest rates, currencies and
-credit, live quotes, backtesting and charts are not.
+Barrier options are planned, and binary options that pay as soon as the strike is
+touched. Options on interest rates, currencies and credit, live quotes, backtesting
+and charts are not.
 
 ## Development
 

@@ -6,6 +6,8 @@ import { march } from "./march.js";
 export interface TableInputs {
   readonly type: OptionType;
   readonly strike: number;
+  /** For a binary option, which has no early exercise here: the amount that it pays, or not. */
+  readonly payout: number | undefined;
   /** Years to expiration, above 0. */
   readonly time: number;
   /** Continuously compounded, as a decimal. */
@@ -51,10 +53,11 @@ const SMALLEST_DEVIATION = 1e-5;
 const LARGEST_DEVIATION = 10;
 
 /**
- * An option in the terms of the table. Prices are counted in strikes, and the
- * values are those at expiration, not discounted. The grid is even in the
- * logarithm of the forward price: what the share would cost at expiration if no
- * more dividends came. In these terms the interest rate drops out of the equation,
+ * An option in the terms of the table. Prices are counted in strikes, and so are
+ * the values, or in payouts for a binary option. The values are those at
+ * expiration, not discounted. The grid is even in the logarithm of the forward
+ * price: what the share would cost at expiration if no more dividends came. In
+ * these terms the interest rate drops out of the equation,
  *
  *     U_t = volatility^2 / 2 * (U_yy - U_y),
  *
@@ -63,6 +66,8 @@ const LARGEST_DEVIATION = 10;
 export interface TableTerms extends TableInputs {
   /** 1 for a call and -1 for a put. */
   readonly sign: 1 | -1;
+  /** What a value of 1 in the table is worth today: the strike or the payout, discounted. */
+  readonly unit: number;
   /** How fast the forward price is above the spot price, per year. */
   readonly growth: number;
   /** The standard deviation until expiration. */
@@ -81,7 +86,7 @@ export interface Drop {
 }
 
 export function termsOf(inputs: TableInputs): TableTerms {
-  const { strike, time } = inputs;
+  const { strike, time, payout } = inputs;
   const growth = inputs.rate - inputs.dividendYield;
   const deviation = Math.min(
     Math.max(inputs.volatility * Math.sqrt(time), SMALLEST_DEVIATION),
@@ -100,6 +105,7 @@ export function termsOf(inputs: TableInputs): TableTerms {
   return {
     ...inputs,
     sign: inputs.type === "call" ? 1 : -1,
+    unit: (payout ?? strike) * Math.exp(-inputs.rate * time),
     growth,
     deviation,
     reach: REACH * deviation + (deviation * deviation) / 2,
@@ -171,6 +177,12 @@ export function fillTable(terms: TableTerms, grids: readonly Grid[], steps: numb
         ? readAt(after.values, after.grid, Math.log(dropped)).value
         : certainPay(terms, dropped, left, ahead);
     });
+    if (i === between.length && terms.payout !== undefined) {
+      // What a binary option pays jumps at one grid point, if that is on the
+      // grid. It gets the average of both sides: otherwise the error would shrink
+      // more slowly on a finer grid.
+      values[Math.round((Math.log(1 + atExpiration) - grid.start) / grid.spacing)] = 0.5;
+    }
 
     const to = i > 0 ? between[i - 1]!.left : time;
     const marchTo = (until: number, allowed: boolean) => {
@@ -198,9 +210,9 @@ export function fillTable(terms: TableTerms, grids: readonly Grid[], steps: numb
 
 /** What the option is worth today if the share price moves in the way that is certain. */
 export function certainPrice(terms: TableTerms, spot: number): number {
-  const { strike, time, rate, growth, drops } = terms;
+  const { strike, time, unit, growth, drops } = terms;
   const forward = (spot / strike) * Math.exp(growth * time);
-  return strike * Math.exp(-rate * time) * certainPay(terms, forward, time, drops);
+  return unit * certainPay(terms, forward, time, drops);
 }
 
 /**
@@ -209,7 +221,7 @@ export function certainPrice(terms: TableTerms, spot: number): number {
  * best moment. `ahead` are the drops still to come, the earliest first.
  */
 function certainPay(
-  { rate, dividendYield, earlyExercise, sign }: TableTerms,
+  { rate, dividendYield, earlyExercise, sign, payout }: TableTerms,
   forward: number,
   left: number,
   ahead: readonly Drop[],
@@ -223,6 +235,7 @@ function certainPay(
     forward = Math.max(0, forward - drop.amount);
     from = drop.left;
   }
+  if (payout !== undefined) return forward >= 1 === sign > 0 ? 1 : 0;
   return Math.max(best, earlyExercise ? bestBetween(from, 0) : pays(0));
 
   /** The best moment is the first or the last, or where the yield starts to outrun the interest. */

@@ -4,4 +4,6 @@
  * priced.
  */
 export * from "./vanilla.js";
+export * from "./binary.js";
 export * from "./strategy.js";
+export * from "./check.js";
