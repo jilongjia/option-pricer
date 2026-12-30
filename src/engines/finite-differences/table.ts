@@ -6,7 +6,7 @@ import { march } from "./march.js";
 export interface TableInputs {
   readonly type: OptionType;
   readonly strike: number;
-  /** For a binary option, which has no early exercise here: the amount that it pays, or not. */
+  /** Only a binary option has one, and no early exercise. */
   readonly payout: number | undefined;
   /** Years to expiration, above 0. */
   readonly time: number;
@@ -181,7 +181,8 @@ export function fillTable(terms: TableTerms, grids: readonly Grid[], steps: numb
       // What a binary option pays jumps at one grid point, if that is on the
       // grid. It gets the average of both sides: otherwise the error would shrink
       // more slowly on a finer grid.
-      values[Math.round((Math.log(1 + atExpiration) - grid.start) / grid.spacing)] = 0.5;
+      const jump = Math.round((Math.log(1 + atExpiration) - grid.start) / grid.spacing);
+      values[jump] = 1 / 2;
     }
 
     const to = i > 0 ? between[i - 1]!.left : time;
@@ -235,7 +236,11 @@ function certainPay(
     forward = Math.max(0, forward - drop.amount);
     from = drop.left;
   }
-  if (payout !== undefined) return forward >= 1 === sign > 0 ? 1 : 0;
+  if (payout !== undefined) {
+    // Exactly at the strike, the call pays.
+    const wins = sign > 0 ? forward >= 1 : forward < 1;
+    return wins ? 1 : 0;
+  }
   return Math.max(best, earlyExercise ? bestBetween(from, 0) : pays(0));
 
   /** The best moment is the first or the last, or where the yield starts to outrun the interest. */

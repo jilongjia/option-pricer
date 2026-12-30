@@ -54,18 +54,18 @@ export function finiteDifferencesAtAnySpot(
   const forwardOf = (spot: number) => (spot / strike) * Math.exp(growth * time);
 
   /**
-   * How far off the certain price may be at most at a spot price off the table,
-   * going by the nearest price on it: the value never moves by more than the share
-   * price does, and a put is worth most at a share price of 0. That of a binary
-   * option lies between the certain price and the one on the table.
+   * How far off the certain price can be at a spot price off the table, going by
+   * the nearest price on it. The value never moves by more than the share price
+   * does, and a put is worth most at a share price of 0. That of a binary option
+   * lies between the certain price and the one on the table.
    */
-  const doubt = (spot: number, certain: number) => {
+  const largestError = (spot: number, certain: number) => {
     const { grid, values } = fine;
     const middle = grid.start + ((grid.size - 1) * grid.spacing) / 2;
     const edge = Math.log(forwardOf(spot)) < middle ? 0 : grid.size - 1;
-    const beyond = spot - strike * Math.exp(grid.start + edge * grid.spacing - growth * time);
     const value = unit * values[edge]!;
     if (payout !== undefined) return Math.abs(value - certain);
+    const beyond = spot - strike * Math.exp(grid.start + edge * grid.spacing - growth * time);
     // With a yield below 0, it can move by slightly more than the share price.
     const pace = Math.max(1, Math.exp(-inputs.dividendYield * time));
     const bound = value + pace * Math.max(0, sign * beyond);
@@ -84,7 +84,7 @@ export function finiteDifferencesAtAnySpot(
         return Math.max(0, payoff, unit * (value + error));
       }
       const certain = certainAt(spot);
-      if (doubt(spot, certain) <= CERTAIN * (payout ?? strike)) return certain;
+      if (largestError(spot, certain) <= CERTAIN * (payout ?? strike)) return certain;
     }
     return finiteDifferences({ ...inputs, spot }, { spaces, steps }).price;
   };

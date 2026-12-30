@@ -1,7 +1,5 @@
 import { type Fields, checkGiven, checkNotNull, checkNumber } from "../checks.js";
-import type { BinaryOption } from "./binary.js";
-import { OPTION_FIELDS, checkOption } from "./check.js";
-import type { VanillaOption } from "./vanilla.js";
+import { type BinaryOption, OPTION_FIELDS, type VanillaOption, checkOption } from "./option.js";
 
 /**
  * One leg of a strategy: an option, and how many of it are held.

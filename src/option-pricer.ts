@@ -6,7 +6,7 @@ import type { UnderlyingWithoutSpot } from "./underlying.js";
 
 /** One option, ready to be priced at many spot prices. */
 export interface OptionPricer {
-  /** The price of the option at this spot price, from 0 up. It is in the unit of `priceOption`. */
+  /** The price that `priceOption` gives at this spot price, from 0 up. */
   readonly priceAt: (spot: number) => number;
 }
 

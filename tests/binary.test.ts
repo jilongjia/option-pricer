@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { cashOrNothing } from "../src/engines/index.js";
+import { blackScholesBinary } from "../src/engines/index.js";
 import {
   type BinaryOption,
   type VanillaOption,
@@ -79,7 +79,7 @@ describe("answers from elsewhere", () => {
     ["put", "1.9965"],
   ] as const)("the example in MATLAB's documentation, %s", (type, printed) => {
     const same = { strike: 90, time: 0.75, spot: 110, rate: 0.045, dividendYield: 0.045 };
-    const { price } = cashOrNothing({ ...same, type, volatility: 0.25, payout: 10 });
+    const { price } = blackScholesBinary({ ...same, type, volatility: 0.25, payout: 10 });
     expect(price.toFixed(4)).toBe(printed);
   });
 });

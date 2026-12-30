@@ -5,19 +5,13 @@ import {
   type TimedDividend,
   type Valuation,
   blackScholes,
-  cashOrNothing,
+  blackScholesBinary,
   finiteDifferences,
   finiteDifferencesAtAnySpot,
   vegaAndRho,
 } from "./engines/index.js";
 import { type Market, checkMarket } from "./market.js";
-import {
-  type BinaryOption,
-  type OptionType,
-  type VanillaOption,
-  checkOption,
-  isBinary,
-} from "./products/index.js";
+import { type AnyOption, type OptionType, checkOption, isBinary } from "./products/index.js";
 import {
   type Underlying,
   type UnderlyingWithoutSpot,
@@ -41,7 +35,7 @@ export interface Method {
  * called in messages.
  */
 export function methodFor(
-  option: VanillaOption | BinaryOption,
+  option: AnyOption,
   underlying: UnderlyingWithoutVolatility,
   market: Market,
   name = "option",
@@ -61,7 +55,7 @@ export function methodFor(
 
   if (hasFormula) {
     const valueAt = (volatility: number) => {
-      const value = formula({ ...terms, spot, volatility });
+      const value = byFormula({ ...terms, spot, volatility });
       // On the last day, exercising is all that is left to do.
       const lastDay = option.style === "american" && terms.time === 0;
       return { ...value, exerciseNow: lastDay && value.price > 0 };
@@ -91,7 +85,7 @@ export function methodFor(
  * filled in, picks the method and does the work that all spot prices share.
  */
 export function pricesAtAnySpot(
-  option: VanillaOption | BinaryOption,
+  option: AnyOption,
   underlying: UnderlyingWithoutSpot,
   market: Market,
 ): (spot: number) => number {
@@ -99,7 +93,7 @@ export function pricesAtAnySpot(
   const { volatility } = underlying;
   checkVolatility(volatility);
   return hasFormula
-    ? (spot) => formula({ ...terms, spot, volatility }).price
+    ? (spot) => byFormula({ ...terms, spot, volatility }).price
     : finiteDifferencesAtAnySpot({ ...terms, volatility });
 }
 
@@ -107,7 +101,7 @@ export function pricesAtAnySpot(
 interface Terms {
   readonly type: OptionType;
   readonly strike: number;
-  /** For a binary option only. */
+  /** Only a binary option has one. */
   readonly payout: number | undefined;
   readonly time: number;
   readonly rate: number;
@@ -118,14 +112,14 @@ interface Terms {
   readonly hasFormula: boolean;
 }
 
-/** The formula for this kind of option, where there is one. */
-function formula(inputs: BlackScholesInputs & Pick<Terms, "payout">): Valuation {
+/** The option's value by the formula for its kind. */
+function byFormula(inputs: BlackScholesInputs & Pick<Terms, "payout">): Valuation {
   const { payout } = inputs;
-  return payout === undefined ? blackScholes(inputs) : cashOrNothing({ ...inputs, payout });
+  return payout === undefined ? blackScholes(inputs) : blackScholesBinary({ ...inputs, payout });
 }
 
 function termsOf(
-  option: VanillaOption | BinaryOption,
+  option: AnyOption,
   underlying: Partial<Underlying>,
   market: Market,
   name: string,

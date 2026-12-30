@@ -2,17 +2,16 @@ import { normalCdf, normalDensity } from "../../math/index.js";
 import type { Valuation } from "../valuation.js";
 import type { BlackScholesInputs } from "./black-scholes.js";
 
-export interface CashOrNothingInputs extends BlackScholesInputs {
-  /** The amount that is paid, or not. */
+export interface BlackScholesBinaryInputs extends BlackScholesInputs {
+  /** What the option pays if it does. */
   readonly payout: number;
 }
 
 /**
- * A European binary option on a share or an index with a steady dividend yield:
- * the payout, times the chance of getting it, discounted. The chance is that of
- * the Black-Scholes-Merton formula, N(d2).
+ * The Black-Scholes-Merton formula for a binary option: the payout, discounted,
+ * times the chance of getting it, which is N(d2).
  */
-export function cashOrNothing(inputs: CashOrNothingInputs): Valuation {
+export function blackScholesBinary(inputs: BlackScholesBinaryInputs): Valuation {
   const { type, strike, time, spot, rate, dividendYield, volatility, payout } = inputs;
   const sign = type === "call" ? 1 : -1;
   const cash = payout * Math.exp(-rate * time);
@@ -22,7 +21,8 @@ export function cashOrNothing(inputs: CashOrNothingInputs): Valuation {
 
   if (deviation === 0) {
     // The outcome is certain. Exactly at the strike, the call pays.
-    const price = moneyness >= 0 === sign > 0 ? cash : 0;
+    const pays = type === "call" ? moneyness >= 0 : moneyness < 0;
+    const price = pays ? cash : 0;
     const theta = time > 0 ? rate * price : 0;
     return { price, delta: 0, gamma: 0, theta, vega: 0, rho: -time * price };
   }
