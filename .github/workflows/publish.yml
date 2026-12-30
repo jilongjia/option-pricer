@@ -1,0 +1,42 @@
+# Sends a new version to npm when its tag is pushed, such as v0.2.0. It then
+# waits on npmjs.com, where nobody can install it, until a maintainer approves it
+# with two-factor authentication.
+#
+# There is no secret here: npm knows this repository and the name of this file
+# ("Trusted Publisher" in the package's settings there), so renaming the file
+# means changing it there too.
+name: Publish
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  # Lets npm check that it is this workflow that is asking.
+  id-token: write
+
+jobs:
+  npm:
+    name: Send to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # npm can do this from version 11.15 on, which comes with these.
+          node-version: lts/*
+          # What is published is built from nothing that an earlier run left behind.
+          package-manager-cache: false
+      - name: Compare the tag with the version in package.json
+        run: |
+          version="v$(node -p 'require("./package.json").version')"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version."
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run check
+      # Without scripts, as the one that runs before publishing is the check above.
+      - run: npm stage publish --ignore-scripts

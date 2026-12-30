@@ -4,7 +4,7 @@ What changed in each version, the newest first. While versions start with 0, nam
 and behavior may still change: from 0.1 to 0.2 your code may have to change, from
 0.1.0 to 0.1.1 it should not.
 
-## Not released yet
+## 0.2.0 (2026-12-30)
 
 - Binary options, which pay a fixed amount or nothing at expiration: an option with a
   `payout` is one. `priceOption`, `priceStrategy` and `createOptionPricer` take them,
