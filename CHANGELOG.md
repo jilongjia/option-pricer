@@ -4,11 +4,11 @@ What changed in each version, the newest first. While versions start with 0, nam
 and behavior may still change: from 0.1 to 0.2 your code may have to change, from
 0.1.0 to 0.1.1 it should not.
 
-## Not released yet
+## 0.2.1 (2026-12-30)
 
 - `createStrategyPricer` does for a strategy what `createOptionPricer` does for one
-  option: its price at hundreds of spot prices, for a chart, in less than a tenth of a
-  second. In TypeScript, `StrategyPricer` is new.
+  option: its price at hundreds of spot prices, for a chart, in a fraction of a second,
+  where `priceStrategy` takes many. In TypeScript, `StrategyPricer` is new.
 
 ## 0.2.0 (2026-12-30)
 

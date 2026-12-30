@@ -8,8 +8,8 @@ Prices options on stocks and stock indices, in TypeScript and JavaScript.
 - **Strategies** of several options, such as an iron condor.
 - **Binary options**, which pay a fixed amount or nothing.
 - **Implied volatility** from a market price.
-- **Many share prices at once**, for charts of an option or a strategy: hundreds in
-  less than a tenth of a second.
+- **Many share prices at once**, for charts of an option or a strategy: hundreds in a
+  fraction of a second.
 
 It has no dependencies and needs nothing that only Node.js has. Its prices are
 [checked](#how-it-is-checked) against more than 1,100 answers from QuantLib, a widely
@@ -127,7 +127,8 @@ Without `VanillaOption`, TypeScript takes `"put"` for any text and reports that
 `StrategyLeg[]` for the same reason. For the underlying and the market the type is
 not needed, but it shows mistakes while you write. An underlying without a
 volatility is an `UnderlyingWithoutVolatility`, and one without a spot price an
-`UnderlyingWithoutSpot`.
+`UnderlyingWithoutSpot`. For `createStrategyPricer` it may have neither, and is a
+`Partial<Underlying>`.
 
 ## What you get back
 
@@ -314,8 +315,8 @@ pricer.priceAt(100); // -1.906
 pricer.priceAt(90); // -3.187
 ```
 
-- **The prices are those of `priceOption` and `priceStrategy`**, without the Greeks. A
-  strategy's is the total; for one leg by itself, use `createOptionPricer`.
+- **The prices are those of `priceOption` and `priceStrategy`**, without the Greeks. For
+  a strategy you get the total only; for one leg by itself, use `createOptionPricer`.
 - **Only the spot price is left open.** For another day, volatility or rate, create a
   new one. A `spot` in the underlying is not needed, and not used.
 - **Any spot price from 0 up will do**, also one that you only know later, as in a
@@ -354,12 +355,15 @@ and a half years, quarterly dividends take about 0.1 seconds, and weekly ones ab
 
 `createOptionPricer` reads all prices from one grid around the strike, as every row
 of it is the answer for one share price. `createStrategyPricer` does that for each
-leg. Far from the strike the grid ends, and the option pays what it is certain to
-pay, where that can be shown to be right. Any other spot price gets a grid of its
-own. That is rare, and takes as long as one price does otherwise: mostly for puts at
-a spot price close to what the dividends add up to, and for American options at a
-volatility of about 1% or less. At a volatility of 0 the share price can only move
-in one way, and no grid is needed.
+leg: hundreds of prices of an iron condor take about 0.1 seconds over a month, and 0.4
+over two and a half years with quarterly dividends.
+
+Far from the strike the grid ends, and the option pays what it is certain to pay,
+where that can be shown to be right. Any other spot price gets a grid of its own. That
+is rare, and takes as long as one price does otherwise: mostly for puts at a spot price
+close to what the dividends add up to, and for American options at a volatility of
+about 1% or less. At a volatility of 0 the share price can only move in one way, and
+no grid is needed.
 
 ## How it is checked
 

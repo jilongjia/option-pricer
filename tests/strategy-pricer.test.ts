@@ -72,7 +72,7 @@ describe("the prices are those that priceStrategy gives at each spot price", () 
     }
   });
 
-  test("on the last day, to the cent and beyond", () => {
+  test("on the last day, exactly what exercising pays", () => {
     const { priceAt } = createStrategyPricer(
       condor,
       {},

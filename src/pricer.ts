@@ -46,8 +46,12 @@ export interface StrategyPricer {
 }
 
 /**
- * The same for a strategy. The volatility of the underlying is only needed if
- * there is a leg without one.
+ * For the price of a strategy at many spot prices, as in a chart: what
+ * `createOptionPricer` does for one option. The prices are the totals that
+ * `priceStrategy` gives.
+ *
+ * A spot price in `underlying` is not used, and a volatility there only for the
+ * legs without one of their own.
  */
 export function createStrategyPricer(
   legs: readonly StrategyLeg[],
