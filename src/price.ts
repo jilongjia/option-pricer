@@ -1,6 +1,6 @@
 import { DAYS_PER_YEAR } from "./dates.js";
 import type { Market } from "./market.js";
-import { type Method, methodFor } from "./method.js";
+import { type Method, legVolatility, methodFor } from "./method.js";
 import {
   type BinaryOption,
   type StrategyLeg,
@@ -72,21 +72,10 @@ export function priceStrategy(
   market: Market,
 ): StrategyResult {
   checkStrategy(legs);
-  const results = legs.map((leg, index) => {
+  const results = legs.map(({ quantity, volatility, ...option }, index) => {
     const name = `legs[${index}]`;
-    const { quantity, volatility, ...option } = leg;
     const method = methodFor(option, underlying, market, name);
-    if (volatility !== undefined) {
-      checkVolatility(volatility, `${name}.volatility`);
-      return resultAt(method, volatility);
-    }
-    if (underlying.volatility === undefined) {
-      throw new TypeError(
-        `${name}.volatility is missing, and there is no underlying.volatility either.`,
-      );
-    }
-    checkVolatility(underlying.volatility);
-    return resultAt(method, underlying.volatility);
+    return resultAt(method, legVolatility(volatility, underlying, name));
   });
 
   const total = (name: Exclude<keyof OptionResult, "exerciseNow">) =>

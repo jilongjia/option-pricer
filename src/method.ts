@@ -14,7 +14,6 @@ import { type Market, checkMarket } from "./market.js";
 import { type AnyOption, type OptionType, checkOption, isBinary } from "./products/index.js";
 import {
   type Underlying,
-  type UnderlyingWithoutSpot,
   type UnderlyingWithoutVolatility,
   checkSpot,
   checkUnderlying,
@@ -81,20 +80,39 @@ export function methodFor(
 }
 
 /**
- * The same with only the spot price left open, from 0 up: checks what was
- * filled in, picks the method and does the work that all spot prices share.
+ * The same with the spot price left open too, from 0 up. Once it gets the
+ * volatility, it does the work that all spot prices share.
  */
 export function pricesAtAnySpot(
   option: AnyOption,
-  underlying: UnderlyingWithoutSpot,
+  underlying: Partial<Underlying>,
   market: Market,
-): (spot: number) => number {
-  const { hasFormula, ...terms } = termsOf(option, underlying, market, "option");
-  const { volatility } = underlying;
-  checkVolatility(volatility);
-  return hasFormula
-    ? (spot) => byFormula({ ...terms, spot, volatility }).price
-    : finiteDifferencesAtAnySpot({ ...terms, volatility });
+  name = "option",
+): (volatility: number) => (spot: number) => number {
+  const { hasFormula, ...terms } = termsOf(option, underlying, market, name);
+  return (volatility) =>
+    hasFormula
+      ? (spot) => byFormula({ ...terms, spot, volatility }).price
+      : finiteDifferencesAtAnySpot({ ...terms, volatility });
+}
+
+/** The volatility for a leg, checked: its own if it has one, or else that of the underlying. */
+export function legVolatility(
+  own: number | undefined,
+  underlying: Partial<Underlying>,
+  name: string,
+): number {
+  if (own !== undefined) {
+    checkVolatility(own, `${name}.volatility`);
+    return own;
+  }
+  if (underlying.volatility === undefined) {
+    throw new TypeError(
+      `${name}.volatility is missing, and there is no underlying.volatility either.`,
+    );
+  }
+  checkVolatility(underlying.volatility);
+  return underlying.volatility;
 }
 
 /** What was filled in, checked, as the engines take it: all but the spot price and the volatility. */

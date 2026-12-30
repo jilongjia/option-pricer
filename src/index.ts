@@ -4,7 +4,12 @@
  */
 export { type OptionResult, type StrategyResult, priceOption, priceStrategy } from "./price.js";
 export { solveImpliedVolatility } from "./implied-volatility.js";
-export { type OptionPricer, createOptionPricer } from "./option-pricer.js";
+export {
+  type OptionPricer,
+  type StrategyPricer,
+  createOptionPricer,
+  createStrategyPricer,
+} from "./pricer.js";
 export type {
   BinaryOption,
   OptionStyle,

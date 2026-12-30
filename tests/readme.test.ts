@@ -61,6 +61,7 @@ describe("the examples give what their comments say", () => {
     ["a binary option from two ordinary ones", 4, ["result.price"]],
     ["implied volatility", 5, ["volatility"]],
     ["many spot prices", 6, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
+    ["many spot prices of a strategy", 7, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
   ] as const)("%s", (_name, index, names) => {
     const { claims } = run(examples[index]!);
     expect(claims.map(({ name }) => name)).toEqual(names);
@@ -68,7 +69,7 @@ describe("the examples give what their comments say", () => {
   });
 
   test("there are no others", () => {
-    expect(examples).toHaveLength(7);
+    expect(examples).toHaveLength(8);
   });
 });
 

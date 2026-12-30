@@ -8,7 +8,8 @@ Prices options on stocks and stock indices, in TypeScript and JavaScript.
 - **Strategies** of several options, such as an iron condor.
 - **Binary options**, which pay a fixed amount or nothing.
 - **Implied volatility** from a market price.
-- **Many share prices at once**, for charts: hundreds in a few hundredths of a second.
+- **Many share prices at once**, for charts of an option or a strategy: hundreds in
+  less than a tenth of a second.
 
 It has no dependencies and needs nothing that only Node.js has. Its prices are
 [checked](#how-it-is-checked) against more than 1,100 answers from QuantLib, a widely
@@ -45,7 +46,7 @@ result.delta; // -0.290
 result.exerciseNow; // false
 ```
 
-## The four functions
+## The five functions
 
 | Function | You give | You get |
 | --- | --- | --- |
@@ -53,6 +54,7 @@ result.exerciseNow; // false
 | [`priceStrategy`](#price-a-strategy) | A list of options, the underlying, the market | The same for all of them together, and for each one |
 | [`solveImpliedVolatility`](#find-the-implied-volatility) | An option, the underlying, the market, a market price | The volatility that gives that price |
 | [`createOptionPricer`](#price-at-many-spot-prices) | An option, the underlying, the market | A quick way to its price at any spot price |
+| [`createStrategyPricer`](#price-at-many-spot-prices) | A list of options, the underlying, the market | The same for all of them together |
 
 Each works by itself. If you do not know the volatility, find it with
 `solveImpliedVolatility` and fill it in for the others.
@@ -214,8 +216,8 @@ result.delta; // 4.62
   that would not pay, it is the other way round.
 - **Delta and gamma get very large** in the last days if the stock is near the
   strike. The delta above is 4.62 with 30 days left, and 25.40 with one day left.
-- **It works in `priceStrategy` and `createOptionPricer` too**, but not in
-  `solveImpliedVolatility`: the same price often fits two volatilities.
+- **It works in the other functions too**, but not in `solveImpliedVolatility`: the
+  same price often fits two volatilities.
 - **In TypeScript**, the type is `BinaryOption`. It reports a `payout` that you forgot;
   without one, the option is priced as an ordinary one.
 
@@ -290,13 +292,34 @@ pricer.priceAt(90); // 6.846
 const chart = [80, 85, 90, 95, 100, 105, 110].map(pricer.priceAt);
 ```
 
-- **The prices are those of `priceOption`**, without the Greeks.
+For a strategy, `createStrategyPricer` takes the list of legs that `priceStrategy`
+takes. This is the iron condor from above:
+
+```ts
+import { createStrategyPricer } from "option-pricer";
+
+const expiration = "2027-01-27";
+const pricer = createStrategyPricer(
+  [
+    { quantity: 1, type: "put", style: "american", strike: 90, expiration, volatility: 0.34 },
+    { quantity: -1, type: "put", style: "american", strike: 95, expiration, volatility: 0.32 },
+    { quantity: -1, type: "call", style: "american", strike: 105, expiration, volatility: 0.28 },
+    { quantity: 1, type: "call", style: "american", strike: 110, expiration, volatility: 0.27 },
+  ],
+  { dividends: [{ exDate: "2027-01-12", amount: 1 }] },
+  { valuationDate: "2026-12-28", rate: 0.04 },
+);
+
+pricer.priceAt(100); // -1.906
+pricer.priceAt(90); // -3.187
+```
+
+- **The prices are those of `priceOption` and `priceStrategy`**, without the Greeks. A
+  strategy's is the total; for one leg by itself, use `createOptionPricer`.
 - **Only the spot price is left open.** For another day, volatility or rate, create a
   new one. A `spot` in the underlying is not needed, and not used.
 - **Any spot price from 0 up will do**, also one that you only know later, as in a
   search for the price at which you break even.
-- **For a strategy**, create one for each leg, and add up their prices, each times its
-  quantity.
 
 ## Good to know
 
@@ -330,12 +353,13 @@ and a half years, quarterly dividends take about 0.1 seconds, and weekly ones ab
 0.6. An implied volatility takes two to four times as long as a price.
 
 `createOptionPricer` reads all prices from one grid around the strike, as every row
-of it is the answer for one share price. Far from the strike the grid ends, and the
-option pays what it is certain to pay, where that can be shown to be right. Any other
-spot price gets a grid of its own. That is rare, and takes as long as one price does
-otherwise: mostly for puts at a spot price close to what the dividends add up to, and
-for American options at a volatility of about 1% or less. At a volatility of 0 the
-share price can only move in one way, and no grid is needed.
+of it is the answer for one share price. `createStrategyPricer` does that for each
+leg. Far from the strike the grid ends, and the option pays what it is certain to
+pay, where that can be shown to be right. Any other spot price gets a grid of its
+own. That is rare, and takes as long as one price does otherwise: mostly for puts at
+a spot price close to what the dividends add up to, and for American options at a
+volatility of about 1% or less. At a volatility of 0 the share price can only move
+in one way, and no grid is needed.
 
 ## How it is checked
 
@@ -352,6 +376,8 @@ share price can only move in one way, and no grid is needed.
 - `createOptionPricer` is compared with `priceOption`, for 140 options drawn at random
   and 24 chosen ones: the difference is below 0.0002. It is also checked against the
   answers with cash dividends, and every third American one from QuantLib.
+- `createStrategyPricer` is compared with `priceStrategy`, for seven strategies: the
+  difference is below 0.00001.
 - The Greeks are compared with QuantLib's too, and with prices worked out again
   with one input moved.
 - Strategies are compared with the sums of QuantLib's prices, and with combinations
@@ -385,7 +411,7 @@ npm run check
 | --- | --- |
 | `src/price.ts` | The main way in: `priceOption` and `priceStrategy` |
 | `src/implied-volatility.ts` | `solveImpliedVolatility` |
-| `src/option-pricer.ts` | `createOptionPricer` |
+| `src/pricer.ts` | `createOptionPricer` and `createStrategyPricer` |
 | `src/method.ts` | Checks what was filled in and picks the method |
 | `src/products` | What an option pays and when, without knowing how it is priced; strategies made of several options |
 | `src/underlying.ts` | The stock or index: spot price, volatility, dividends |
