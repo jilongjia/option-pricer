@@ -12,7 +12,19 @@ Option pricing for stocks and stock indices, in TypeScript and JavaScript.
 - **Many share prices at once**, for charts of an option or a strategy: hundreds in a
   fraction of a second.
 
-It has no dependencies and needs nothing that only Node.js has. Its prices are
+**Try it without code:** the option calculators on
+[Seek Returns](https://seekreturns.com/en/calculators) get their prices from this package.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jilongjia/option-pricer/main/docs/american-put-dark.svg">
+  <img src="https://raw.githubusercontent.com/jilongjia/option-pricer/main/docs/american-put-light.svg" width="760" alt="The price of an American put by share price, from this package and from the Black-Scholes formula. When the share falls far, the formula gives less than exercising the put pays.">
+</picture>
+
+The Black-Scholes formula is for European options, and leaves out that an American one can
+be exercised early. With the share at 70, this put is worth 30.00, which is what exercising
+it pays. The formula says 26.47.
+
+This package has no dependencies and needs nothing that only Node.js has. Its prices are
 [checked](#how-it-is-checked) against more than 1,500 answers from QuantLib, a widely
 used open-source pricing library, and against other sources.
 
@@ -494,11 +506,10 @@ npm run check
 | `src/math` | Mathematics shared by the other parts |
 | `src/checks.ts` | Checks on what was filled in |
 | `tests/reference` | Answers from other sources that the prices are checked against |
+| `docs` | The picture at the top, and the script that draws it |
 
 ## License
 
 [MIT](LICENSE)
 
-Made by Jilong Jia, who also builds [Seek Returns](https://seekreturns.com/). It has
-free [options and finance calculators](https://seekreturns.com/en/calculators) that
-you can use without writing code.
+Made by Jilong Jia, who also builds [Seek Returns](https://seekreturns.com/).

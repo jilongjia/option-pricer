@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import readme from "../README.md?raw";
+import dark from "../docs/american-put-dark.svg?raw";
+import light from "../docs/american-put-light.svg?raw";
 import * as api from "../src/index.js";
 
 // The README itself is run here, so that its examples and numbers stay right.
@@ -119,6 +121,23 @@ test("what it says of the barrier option without its barrier, with the other mon
   expect(price("daily", 115).delta.toFixed(3)).toBe(
     said(/At 115, the delta of the call above is (\S+)\.\n/),
   );
+});
+
+test("the picture at the top, and what is said below it", () => {
+  const price = (style: "american" | "european") =>
+    api.priceOption(
+      { type: "put", style, strike: 100, expiration: "2027-12-28" },
+      { spot: 70, volatility: 0.2 },
+      { valuationDate: "2026-12-28", rate: 0.04 },
+    );
+  const [american, formula] = [price("american"), price("european")];
+  expect(american.exerciseNow).toBe(true);
+  expect(readme).toContain(`this put is worth ${american.price.toFixed(2)}, which`);
+  expect(readme).toContain(`The formula says ${formula.price.toFixed(2)}.`);
+  for (const picture of [light, dark]) {
+    expect(picture).toContain(`>Exercising now pays ${american.price.toFixed(2)}<`);
+    expect(picture).toContain(`>The formula says ${formula.price.toFixed(2)}<`);
+  }
 });
 
 test("the errors it shows are the ones that come", () => {
