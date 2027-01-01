@@ -11,6 +11,10 @@ export {
   createStrategyPricer,
 } from "./pricer.js";
 export type {
+  Barrier,
+  BarrierMonitoring,
+  BarrierOption,
+  BarrierType,
   BinaryOption,
   OptionStyle,
   OptionType,

@@ -56,6 +56,7 @@ describe("something missing", () => {
     const optional = "is null. It is optional, so leave it out if there is none.";
     expect(message({ underlying: { spot: null } })).toBe("underlying.spot is missing.");
     expect(message({ option: { payout: null } })).toBe(`option.payout ${optional}`);
+    expect(message({ option: { barrier: null } })).toBe(`option.barrier ${optional}`);
     expect(message({ underlying: { dividends: null } })).toBe(`underlying.dividends ${optional}`);
     expect(message({ underlying: { dividendYield: null } })).toBe(
       `underlying.dividendYield ${optional}`,
@@ -140,7 +141,7 @@ describe("something wrong", () => {
 });
 
 describe("a field that is not known", () => {
-  const ofOption = "The fields of option are type, style, strike, expiration, payout.";
+  const ofOption = "The fields of option are type, style, strike, expiration, payout, barrier.";
   const ofUnderlying = "The fields of underlying are spot, volatility, dividends, dividendYield.";
   const ofMarket = "The fields of market are valuationDate, rate.";
   test.each([
@@ -174,7 +175,7 @@ describe("a field that is not known", () => {
     const more = { dividendYeild: undefined, dividends: undefined, dividendYield: undefined };
     expect(
       priceOption(
-        { ...option, note: undefined, payout: undefined } as never,
+        { ...option, note: undefined, payout: undefined, barrier: undefined } as never,
         { ...underlying, ...more },
         market,
       ),
@@ -196,6 +197,59 @@ describe("a field that is not known", () => {
   test("the underlying and the market trading places", () => {
     expect(() => priceOption(option, market as never, underlying as never)).toThrow(
       `underlying.valuationDate is not a known field. ${ofUnderlying}`,
+    );
+  });
+});
+
+describe("a barrier", () => {
+  const barrier = { level: 80, type: "down-and-out", monitoring: "daily", rebate: 2 };
+
+  test.each([
+    [{ level: undefined }, "option.barrier.level is missing."],
+    [{ type: undefined }, "option.barrier.type is missing."],
+    [{ monitoring: undefined }, "option.barrier.monitoring is missing."],
+    [{ level: 0 }, "option.barrier.level must be above 0, but is 0."],
+    [
+      { type: "down-and-over" },
+      'option.barrier.type must be "up-and-out", "up-and-in", "down-and-out" or "down-and-in", but is "down-and-over".',
+    ],
+    [
+      { monitoring: "weekly" },
+      'option.barrier.monitoring must be "continuous" or "daily", but is "weekly".',
+    ],
+    [{ rebate: -1 }, "option.barrier.rebate must not be below 0, but is -1."],
+    [{ rebate: "2" }, 'option.barrier.rebate must be a number, but is "2".'],
+    [
+      { rebate: null },
+      "option.barrier.rebate is null. It is optional, so leave it out if there is none.",
+    ],
+    [
+      { strike: 80 },
+      "option.barrier.strike is not a known field. The fields of option.barrier are level, type, monitoring, rebate.",
+    ],
+  ])("$1", (change, expected) => {
+    expect(message({ option: { barrier: { ...barrier, ...change } } })).toBe(expected);
+  });
+
+  test("a number in place of it", () => {
+    expect(message({ option: { barrier: 80 } })).toBe(
+      "option.barrier must be an object, but is 80.",
+    );
+  });
+
+  test("on an option that cannot have one", () => {
+    expect(message({ option: { barrier, style: "american" } })).toBe(
+      'option.style is "american", but an option with a barrier can only be "european".',
+    );
+    expect(message({ option: { barrier, payout: 10 } })).toBe(
+      "option.payout and option.barrier are both given. Binary options with a barrier are not supported.",
+    );
+  });
+
+  test("in a strategy, the message names the leg", () => {
+    const leg = { ...option, quantity: 1, barrier: { ...barrier, level: -1 } } as never;
+    expect(() => priceStrategy([leg], underlying, market)).toThrow(
+      "legs[0].barrier.level must be above 0, but is -1.",
     );
   });
 });

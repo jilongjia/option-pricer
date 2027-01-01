@@ -2,6 +2,7 @@ import { checkNotNegative } from "./checks.js";
 import type { Market } from "./market.js";
 import { legVolatility, pricesAtAnySpot } from "./method.js";
 import {
+  type BarrierOption,
   type BinaryOption,
   type StrategyLeg,
   type VanillaOption,
@@ -24,7 +25,7 @@ export interface OptionPricer {
  * it has, and is worth nothing afterwards.
  */
 export function createOptionPricer(
-  option: VanillaOption | BinaryOption,
+  option: VanillaOption | BinaryOption | BarrierOption,
   underlying: UnderlyingWithoutSpot,
   market: Market,
 ): OptionPricer {

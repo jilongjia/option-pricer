@@ -7,6 +7,7 @@ import {
   show,
 } from "../checks.js";
 import { dayNumber } from "../dates.js";
+import { type Barrier, checkBarrier } from "./barrier.js";
 
 export type OptionType = "call" | "put";
 
@@ -40,22 +41,42 @@ export interface BinaryOption {
 }
 
 /**
+ * A call or put that ends, or only starts to count, when the share price hits a
+ * barrier. The `barrier` is what sets it apart from a plain one.
+ */
+export interface BarrierOption {
+  readonly type: OptionType;
+  /** American ones are not supported. */
+  readonly style: "european";
+  readonly strike: number;
+  /** The last day of the option, as "YYYY-MM-DD". */
+  readonly expiration: string;
+  /** Where the barrier is, what hitting it does, and when the share price is looked at. */
+  readonly barrier: Barrier;
+}
+
+/**
  * An option of any kind, inside the package. The public functions spell the
  * kinds out, so that users see which ones they take.
  */
-export type AnyOption = VanillaOption | BinaryOption;
+export type AnyOption = VanillaOption | BinaryOption | BarrierOption;
 
 /** The fields of all kinds of option together. */
-export const OPTION_FIELDS: Fields<VanillaOption & BinaryOption> = {
+export const OPTION_FIELDS: Fields<VanillaOption & BinaryOption & BarrierOption> = {
   type: true,
   style: true,
   strike: true,
   expiration: true,
   payout: true,
+  barrier: true,
 };
 
 export function isBinary(option: AnyOption): option is BinaryOption {
   return "payout" in option && option.payout !== undefined;
+}
+
+export function hasBarrier(option: AnyOption): option is BarrierOption {
+  return "barrier" in option && option.barrier !== undefined;
 }
 
 /** `name` is what the option is called in messages, and `fields` are those it may have. */
@@ -69,16 +90,28 @@ export function checkOption(
   checkOneOf(`${name}.style`, option.style, ["american", "european"]);
   checkPositive(`${name}.strike`, option.strike);
   dayNumber(`${name}.expiration`, option.expiration);
-  if (isBinary(option)) checkBinary(option, name);
+  if (isBinary(option)) {
+    checkNotNull(`${name}.payout`, option.payout);
+    checkPositive(`${name}.payout`, option.payout);
+    checkEuropean(option.style, name, "a payout");
+  }
+  if (hasBarrier(option)) {
+    checkNotNull(`${name}.barrier`, option.barrier);
+    checkBarrier(`${name}.barrier`, option.barrier);
+    checkEuropean(option.style, name, "a barrier");
+    if (isBinary(option)) {
+      throw new TypeError(
+        `${name}.payout and ${name}.barrier are both given. Binary options with a barrier are not supported.`,
+      );
+    }
+  }
 }
 
 /** The style is looked at again, as JavaScript lets through what the type rules out. */
-function checkBinary({ style, payout }: { style: OptionStyle; payout: number }, name: string) {
-  checkNotNull(`${name}.payout`, payout);
-  checkPositive(`${name}.payout`, payout);
+function checkEuropean(style: OptionStyle, name: string, kind: string) {
   if (style !== "european") {
     throw new TypeError(
-      `${name}.style is ${show(style)}, but an option with a payout can only be "european".`,
+      `${name}.style is ${show(style)}, but an option with ${kind} can only be "european".`,
     );
   }
 }

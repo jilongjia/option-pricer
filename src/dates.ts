@@ -35,6 +35,15 @@ export function lastWeekdayBefore(day: number): number {
   return before;
 }
 
+/** The days after `from` and before `to` that are not a Saturday or Sunday. */
+export function weekdaysBetween(from: number, to: number): number[] {
+  const days = [];
+  for (let day = from + 1; day < to; day++) {
+    if (!isWeekend(day)) days.push(day);
+  }
+  return days;
+}
+
 function isWeekend(day: number): boolean {
   const weekday = new Date(day * MILLISECONDS_PER_DAY).getUTCDay();
   return weekday === 0 || weekday === 6;

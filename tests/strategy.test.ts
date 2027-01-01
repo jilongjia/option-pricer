@@ -224,7 +224,7 @@ describe("mistakes name the leg", () => {
     [{ volatility: -1 }, "legs[1].volatility must not be below 0, but is -1."],
     [
       { volatilty: 0.5 },
-      "legs[1].volatilty is not a known field. The fields of legs[1] are type, style, strike, expiration, payout, quantity, volatility.",
+      "legs[1].volatilty is not a known field. The fields of legs[1] are type, style, strike, expiration, payout, barrier, quantity, volatility.",
     ],
   ])("$1", (wrong, expected) => {
     expect(message(wrong)).toBe(expected);

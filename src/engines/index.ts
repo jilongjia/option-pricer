@@ -8,4 +8,5 @@ export * from "./valuation.js";
 export * from "./vega-and-rho.js";
 export * from "./formulas/index.js";
 export * from "./finite-differences/index.js";
+export * from "./integration/index.js";
 export * from "./monte-carlo/index.js";

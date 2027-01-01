@@ -59,9 +59,10 @@ describe("the examples give what their comments say", () => {
     ["a strategy", 2, ["result.price", "result.theta", "result.legs[1].price"]],
     ["a binary option", 3, ["result.price", "result.delta"]],
     ["a binary option from two ordinary ones", 4, ["result.price"]],
-    ["implied volatility", 5, ["volatility"]],
-    ["many spot prices", 6, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
-    ["many spot prices of a strategy", 7, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
+    ["a barrier option", 5, ["result.price", "result.delta"]],
+    ["implied volatility", 6, ["volatility"]],
+    ["many spot prices", 7, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
+    ["many spot prices of a strategy", 8, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
   ] as const)("%s", (_name, index, names) => {
     const { claims } = run(examples[index]!);
     expect(claims.map(({ name }) => name)).toEqual(names);
@@ -69,7 +70,7 @@ describe("the examples give what their comments say", () => {
   });
 
   test("there are no others", () => {
-    expect(examples).toHaveLength(8);
+    expect(examples).toHaveLength(9);
   });
 });
 
@@ -95,6 +96,28 @@ test("the delta of a binary option on its last day but one", () => {
     ).delta;
   expect([at("2026-12-28"), at("2027-01-26")].map((delta) => delta.toFixed(2))).toEqual(
     said.slice(1),
+  );
+});
+
+test("what it says of the barrier option without its barrier, with the other monitoring and near it", () => {
+  const section = readme.split("\n## Price a barrier option\n")[1]!.split("\n## ")[0]!;
+  const price = (monitoring?: "continuous" | "daily", spot = 100) =>
+    api.priceOption(
+      {
+        type: "call",
+        style: "european",
+        strike: 100,
+        expiration: "2027-03-26",
+        ...(monitoring && { barrier: { level: 120, type: "up-and-out", monitoring } }),
+      },
+      { spot, volatility: 0.3 },
+      { valuationDate: "2026-12-28", rate: 0.04 },
+    );
+  const said = (pattern: RegExp) => pattern.exec(section)![1]!;
+  expect(price().price.toFixed(3)).toBe(said(/Without the barrier, this call is worth (\S+)\.\n/));
+  expect(price("continuous").price.toFixed(3)).toBe(said(/the call above is worth (\S+)\.\n/));
+  expect(price("daily", 115).delta.toFixed(3)).toBe(
+    said(/At 115, the delta of the call above is (\S+)\.\n/),
   );
 });
 

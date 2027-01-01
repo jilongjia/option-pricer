@@ -1,17 +1,21 @@
 {
   "name": "option-pricer",
   "version": "0.2.1",
-  "description": "Option pricing in TypeScript for stocks and stock indices: American, European and binary options, dated cash dividends, Greeks, strategies and implied volatility, with Black-Scholes and finite differences.",
+  "description": "Option pricing in TypeScript for stocks and stock indices: American, European, binary and barrier options, dated cash dividends, Greeks, strategies and implied volatility, with Black-Scholes and finite differences.",
   "keywords": [
     "options",
     "option-pricing",
+    "options-pricing",
     "american-options",
     "binary-options",
+    "barrier-options",
     "dividends",
     "greeks",
     "implied-volatility",
     "finite-difference",
-    "black-scholes"
+    "black-scholes",
+    "derivatives",
+    "quantitative-finance"
   ],
   "homepage": "https://github.com/jilongjia/option-pricer#readme",
   "bugs": {

@@ -2,6 +2,7 @@ import { DAYS_PER_YEAR } from "./dates.js";
 import type { Market } from "./market.js";
 import { type Method, legVolatility, methodFor } from "./method.js";
 import {
+  type BarrierOption,
   type BinaryOption,
   type StrategyLeg,
   type VanillaOption,
@@ -40,7 +41,7 @@ export interface OptionResult {
  * the change it describes, not the exact change.
  */
 export function priceOption(
-  option: VanillaOption | BinaryOption,
+  option: VanillaOption | BinaryOption | BarrierOption,
   underlying: Underlying,
   market: Market,
 ): OptionResult {

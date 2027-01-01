@@ -62,8 +62,9 @@ export function checkOneOf<T extends string>(
 ): asserts value is T {
   checkGiven(name, value);
   if (!(allowed as readonly unknown[]).includes(value)) {
-    const choices = allowed.map((choice) => `"${choice}"`).join(" or ");
-    throw new TypeError(`${name} must be ${choices}, but is ${show(value)}.`);
+    const choices = allowed.map((choice) => `"${choice}"`);
+    const last = choices.pop();
+    throw new TypeError(`${name} must be ${choices.join(", ")} or ${last}, but is ${show(value)}.`);
   }
 }
 

@@ -13,4 +13,5 @@ an answer is never edited to make a test pass.
 | `american-quantlib.json` | 375 American options without cash dividends, priced by QuantLib; `american-quantlib.py` writes it |
 | `dividends.json` | 112 options with cash dividends, most priced by integration without a grid; `dividends.py` writes it and says how |
 | `binary.json` | 344 binary options: 288 priced by QuantLib, and 56 with cash dividends by integration without a grid; `binary.py` writes it |
+| `barrier.json` | 576 options with a barrier: 384 priced by QuantLib, 80 with cash dividends by integration without a grid, and 112 looked at every day by Fourier transforms; `barrier.py` writes it and says how |
 | `european-books.json` | Textbook examples, as quoted by another package |

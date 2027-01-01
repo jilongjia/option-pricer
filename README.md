@@ -1,18 +1,19 @@
 # option-pricer
 
-Prices options on stocks and stock indices, in TypeScript and JavaScript.
+Option pricing for stocks and stock indices, in TypeScript and JavaScript.
 
 - **American and European** calls and puts, with early exercise.
 - **Cash dividends on their dates**, or an average yield for an index.
 - **Greeks** in the units that brokers show, and whether to exercise now.
 - **Strategies** of several options, such as an iron condor.
 - **Binary options**, which pay a fixed amount or nothing.
+- **Barrier options**, which end or start to count when the share price hits a level.
 - **Implied volatility** from a market price.
 - **Many share prices at once**, for charts of an option or a strategy: hundreds in a
   fraction of a second.
 
 It has no dependencies and needs nothing that only Node.js has. Its prices are
-[checked](#how-it-is-checked) against more than 1,100 answers from QuantLib, a widely
+[checked](#how-it-is-checked) against more than 1,500 answers from QuantLib, a widely
 used open-source pricing library, and against other sources.
 
 > **Early days.** While versions start with 0, names and behavior may still change.
@@ -70,6 +71,7 @@ Each works by itself. If you do not know the volatility, find it with
 | `strike` | The strike price |
 | `expiration` | The last day of the option |
 | `payout` | Only for a [binary option](#price-a-binary-option): what it pays if it does |
+| `barrier` | Only for a [barrier option](#price-a-barrier-option): where the barrier is and what it does |
 
 **The underlying**
 
@@ -107,7 +109,7 @@ is not in these tables, as it is usually misspelled or in the wrong place:
 
 ```text
 market.rate is 4, which means 400%. Write 4% as 0.04.
-option.dividends is not a known field. The fields of option are type, style, strike, expiration, payout.
+option.dividends is not a known field. The fields of option are type, style, strike, expiration, payout, barrier.
 ```
 
 **In TypeScript**, name the type of an option that you keep in a variable:
@@ -248,6 +250,62 @@ const result = priceStrategy(
 result.price; // 54.20
 ```
 
+## Price a barrier option
+
+A barrier option ends, or only starts to count, when the share price hits a level
+before the expiration. Give the option a `barrier`, and it is one. This call ends if
+the stock closes at 120 or higher on any day until then:
+
+```ts
+import { priceOption } from "option-pricer";
+
+const result = priceOption(
+  {
+    type: "call",
+    style: "european",
+    strike: 100,
+    expiration: "2027-03-26",
+    barrier: { level: 120, type: "up-and-out", monitoring: "daily" },
+  },
+  { spot: 100, volatility: 0.3 },
+  { valuationDate: "2026-12-28", rate: 0.04 },
+);
+
+result.price; // 2.256
+result.delta; // 0.056
+```
+
+Without the barrier, this call is worth 6.335.
+
+| Field of `barrier` | |
+| --- | --- |
+| `level` | The share price at which the barrier is |
+| `type` | `"up-and-out"`, `"up-and-in"`, `"down-and-out"` or `"down-and-in"`. Up: it is hit at the level or above. Down: at the level or below. Out: the option ends there. In: it only counts from there on |
+| `monitoring` | When the share price is looked at: `"continuous"` for every moment, `"daily"` for the close of every weekday |
+| `rebate` | Optional: what you get per share if the option comes to nothing because of the barrier. With out, it is paid when the barrier is hit; with in, at expiration, if it never was |
+
+- **`monitoring` changes the price**, so look up in the contract which one it is. With
+  `"continuous"`, the call above is worth 1.974.
+- **If `spot` is at the barrier or past it, it has been hit.** An option that ends there
+  is then worth its rebate, and one that starts there is an ordinary option. If it was
+  hit on an earlier day and the price has come back since, you have to know: leave the
+  `barrier` out for one that has started.
+- **Delta can be below 0 for a call.** Close to the barrier, a higher share price makes
+  it more likely that the option ends. At 115, the delta of the call above is -0.179.
+  Delta and gamma get very large there in the last days.
+- **Holidays are not known.** With `"daily"`, they count as days with a close. The last
+  day always counts.
+- **Only European options can have one**, with one level for the whole life of the
+  option, and without a `payout`.
+- **It works in the other functions too**, but not in `solveImpliedVolatility`: the
+  same price often fits two volatilities.
+- **In TypeScript**, the type is `BarrierOption`. It reports a `barrier` that you forgot;
+  without one, the option is priced as an ordinary one.
+
+**The price can differ from the market's**, more than for an ordinary option. What counts
+is how likely the stock is to hit the barrier and where it ends, and one volatility only
+says that roughly if volatility changes from strike to strike.
+
 ## Find the implied volatility
 
 The spot price and the rate can be looked up; the volatility cannot. This finds
@@ -347,16 +405,25 @@ You do not choose a method; it takes the fastest one that is right for the optio
 | Options | Method | Time for one |
 | --- | --- | --- |
 | European without cash dividends, and American ones never worth exercising early, such as calls on a stock without dividends | The Black-Scholes-Merton formula | About a hundredth of a millisecond |
+| With a barrier | Integration: from the expiration back to today, from one close or dividend to the one before | Looked at every day, 0.01 seconds over three months, about 0.1 over a year, and up to 0.5 over three years. Looked at all the time, a few milliseconds or less |
 | All others | Finite differences: from the expiration back to today, on a grid of share prices | Tens of milliseconds, and more with many dividends |
 
 Every dividend before the expiration adds to the time of finite differences. Over two
 and a half years, quarterly dividends take about 0.1 seconds, and weekly ones about
 0.6. An implied volatility takes two to four times as long as a price.
 
+An option that only starts at its barrier is priced as the ordinary option less the one
+that ends there, as exactly one of the two counts in the end. With cash dividends, that
+takes finite differences for the ordinary one as well.
+
 `createOptionPricer` reads all prices from one grid around the strike, as every row
 of it is the answer for one share price. `createStrategyPricer` does that for each
 leg: hundreds of prices of an iron condor take about 0.1 seconds over a month, and 0.4
 over two and a half years with quarterly dividends.
+
+With a barrier there is no such grid. The prices share the whole way back but the last
+step, to today: hundreds for an option that is looked at every day for a year take about
+0.05 seconds.
 
 Far from the strike the grid ends, and the option pays what it is certain to pay,
 where that can be shown to be right. Any other spot price gets a grid of its own. That
@@ -374,6 +441,9 @@ no grid is needed.
 | With cash dividends: a second method written for this check (104), and QuantLib (8) | 112 | below 0.0002 |
 | QuantLib, binary without cash dividends | 288 | below 0.0000000001 |
 | Binary with cash dividends: a second method written for this check | 56 | below 0.00001 |
+| QuantLib, with a barrier looked at all the time, without cash dividends | 384 | below 0.000000001 |
+| The same with cash dividends: a second method written for this check | 80 | below 0.00005 |
+| With a barrier looked at every day, with and without cash dividends: another second method | 112 | below 0.00005 |
 
 - The share price is 100 in all of them, so 0.001 is a tenth of a cent on a $100
   stock. The binary options pay 10.
@@ -395,9 +465,8 @@ The answers and where they are from are in [`tests/reference`](tests/reference).
 
 ## Scope
 
-Barrier options are planned, and binary options that pay as soon as the strike is
-touched. Options on interest rates, currencies and credit, live quotes, backtesting
-and charts are not.
+Binary options that pay as soon as the strike is touched are planned. Options on
+interest rates, currencies and credit, live quotes, backtesting and charts are not.
 
 ## Development
 

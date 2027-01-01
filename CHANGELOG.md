@@ -4,6 +4,15 @@ What changed in each version, the newest first. While versions start with 0, nam
 and behavior may still change: from 0.1 to 0.2 your code may have to change, from
 0.1.0 to 0.1.1 it should not.
 
+## Unreleased
+
+- Barrier options, which end or only start to count when the share price hits a level:
+  an option with a `barrier` is one. The barrier can be looked at all the time or at
+  every close, and can have a rebate. `priceOption`, `priceStrategy`,
+  `createOptionPricer` and `createStrategyPricer` take them, with cash dividends too.
+- In TypeScript, `BarrierOption`, `Barrier`, `BarrierType` and `BarrierMonitoring` are
+  new, and `StrategyLeg` allows a third kind of option.
+
 ## 0.2.1 (2026-12-30)
 
 - `createStrategyPricer` does for a strategy what `createOptionPricer` does for one

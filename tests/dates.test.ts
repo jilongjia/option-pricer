@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { dayNumber, lastWeekdayBefore, yearsBetween } from "../src/dates.js";
+import { dayNumber, lastWeekdayBefore, weekdaysBetween, yearsBetween } from "../src/dates.js";
 
 const day = (date: string) => dayNumber("date", date);
 
@@ -21,4 +21,13 @@ test.each([
   ["Monday after New Year's Day", "2027-01-04", "2027-01-01"],
 ])("the last weekday before a %s", (_name, date, before) => {
   expect(lastWeekdayBefore(day(date))).toBe(day(before));
+});
+
+test("the weekdays between two days, without these two", () => {
+  const between = (from: string, to: string) => weekdaysBetween(day(from), day(to));
+  expect(between("2027-01-07", "2027-01-13")).toEqual(
+    ["2027-01-08", "2027-01-11", "2027-01-12"].map(day),
+  );
+  expect(between("2027-01-08", "2027-01-11")).toEqual([]);
+  expect(between("2027-01-08", "2027-01-08")).toEqual([]);
 });

@@ -1,5 +1,11 @@
 import { type Fields, checkGiven, checkNotNull, checkNumber } from "../checks.js";
-import { type BinaryOption, OPTION_FIELDS, type VanillaOption, checkOption } from "./option.js";
+import {
+  type BarrierOption,
+  type BinaryOption,
+  OPTION_FIELDS,
+  type VanillaOption,
+  checkOption,
+} from "./option.js";
 
 /**
  * One leg of a strategy: an option, and how many of it are held.
@@ -7,7 +13,7 @@ import { type BinaryOption, OPTION_FIELDS, type VanillaOption, checkOption } fro
  * A strategy is a list of these, such as the four legs of an iron condor. There
  * is no separate function for each named strategy.
  */
-export type StrategyLeg = (VanillaOption | BinaryOption) & Holding;
+export type StrategyLeg = (VanillaOption | BinaryOption | BarrierOption) & Holding;
 
 interface Holding {
   /** How many options: above 0 for bought, below 0 for sold. */
@@ -20,7 +26,7 @@ interface Holding {
   readonly volatility?: number | undefined;
 }
 
-const LEG_FIELDS: Fields<VanillaOption & BinaryOption & Holding> = {
+const LEG_FIELDS: Fields<VanillaOption & BinaryOption & BarrierOption & Holding> = {
   ...OPTION_FIELDS,
   quantity: true,
   volatility: true,
