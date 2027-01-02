@@ -16,8 +16,9 @@ export type BarrierType = "up-and-out" | "up-and-in" | "down-and-out" | "down-an
 
 /**
  * When the share price is held against the barrier: at every moment, or at the
- * close of every weekday and on the last day. Holidays are not known, and count as
- * days with a close.
+ * close of every weekday and when the option ends. Holidays are not known, and
+ * count as days with a close. If dates have times, the close is at the time of day
+ * of the expiration.
  */
 export type BarrierMonitoring = "continuous" | "daily";
 

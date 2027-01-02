@@ -24,7 +24,10 @@ export interface OptionResult {
   readonly delta: number;
   /** Change of delta when the spot price rises by 1. */
   readonly gamma: number;
-  /** Change of the price when one calendar day passes. */
+  /**
+   * Change of the price when one calendar day passes. With less than a day left it
+   * is still the pace of a whole day, and can be more than the price.
+   */
   readonly theta: number;
   /** Change of the price when volatility rises by 1 percentage point. */
   readonly vega: number;

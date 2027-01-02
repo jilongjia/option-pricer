@@ -130,12 +130,65 @@ describe("something wrong", () => {
     "2027-02-30",
     "2027-13-01",
     "2027-01-27T00:00:00Z",
+    "2027-01-27T16:00",
+    "2027-01-27 4:00 PM",
+    "2027-01-27 04:00 PM",
+    "2027-01-27 9:30",
+    "2027-01-27 24:00",
+    "2027-01-27 16:60",
+    "2027-01-27 16:00Z",
+    "2027-01-27 16:00:00.000",
+    "2027-01-27 16",
+    "2027-01-27 ",
+    "2027-02-30 16:00",
+    "16:00",
     "",
     new Date("2027-01-27"),
     20270127,
   ])("the date %j", (date) => {
-    expect(message({ option: { expiration: date } })).toMatch(
-      /^option\.expiration must be a date written as "YYYY-MM-DD", but is /,
+    const expected =
+      /^(option\.expiration|market\.valuationDate) must be a date written as "YYYY-MM-DD", or a date and a 24-hour time written as "YYYY-MM-DD HH:MM", but is /;
+    expect(message({ option: { expiration: date } })).toMatch(expected);
+    expect(message({ market: { valuationDate: date } })).toMatch(expected);
+  });
+
+  test("an ex-dividend date with a time", () => {
+    const dividends = [{ exDate: "2027-01-12 09:30", amount: 1 }];
+    expect(message({ underlying: { dividends } })).toBe(
+      'underlying.dividends[0].exDate must be a date written as "YYYY-MM-DD", but is "2027-01-12 09:30".',
+    );
+  });
+});
+
+describe("times of day", () => {
+  test("only one of the two dates has one", () => {
+    expect(message({ market: { valuationDate: "2026-12-28 10:00" } })).toBe(
+      'market.valuationDate (2026-12-28 10:00) has a time, but option.expiration (2027-01-27) has none. Add the time at which the option ends, such as "2027-01-27 16:00", or leave both without one.',
+    );
+    expect(message({ option: { expiration: "2027-01-27 16:00" } })).toBe(
+      'option.expiration (2027-01-27 16:00) has a time, but market.valuationDate (2026-12-28) has none. Add the time to value the option at, such as "2026-12-28 10:00", or leave both without one.',
+    );
+  });
+
+  test("in a strategy, the message names the leg", () => {
+    const legs = ["2027-01-27 16:00", "2027-01-28"].map((expiration) => ({
+      ...option,
+      quantity: 1,
+      expiration,
+    }));
+    expect(() =>
+      priceStrategy(legs, underlying, { ...market, valuationDate: "2026-12-28 10:00" }),
+    ).toThrow("market.valuationDate (2026-12-28 10:00) has a time, but legs[1].expiration");
+  });
+
+  test("the option has ended earlier on the same day", () => {
+    expect(
+      message({
+        option: { expiration: "2026-12-28 16:00" },
+        market: { valuationDate: "2026-12-28 16:00:01" },
+      }),
+    ).toBe(
+      "option.expiration (2026-12-28 16:00) is before market.valuationDate (2026-12-28 16:00:01).",
     );
   });
 });

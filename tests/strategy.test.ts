@@ -214,7 +214,7 @@ describe("mistakes name the leg", () => {
     [{ strike: -5 }, "legs[1].strike must be above 0, but is -5."],
     [
       { expiration: "2027-02-30" },
-      'legs[1].expiration must be a date written as "YYYY-MM-DD", but is "2027-02-30".',
+      'legs[1].expiration must be a date written as "YYYY-MM-DD", or a date and a 24-hour time written as "YYYY-MM-DD HH:MM", but is "2027-02-30".',
     ],
     [
       { expiration: "2026-12-27" },

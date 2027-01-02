@@ -1,4 +1,4 @@
-import { dayNumber, lastWeekdayBefore, weekdaysBetween, yearsBetween } from "./dates.js";
+import { closesBetween, dayOf, lastCloseBefore, momentOf, yearsBetween } from "./dates.js";
 import {
   type BlackScholesInputs,
   type FiniteDifferenceInputs,
@@ -71,9 +71,9 @@ function plainMethod(terms: Terms, spot: number, american: boolean): Method {
   if (terms.hasFormula) {
     const valueAt = (volatility: number) => {
       const value = byFormula({ ...terms, spot, volatility });
-      // On the last day, exercising is all that is left to do.
-      const lastDay = american && terms.time === 0;
-      return { ...value, exerciseNow: lastDay && value.price > 0 };
+      // At the very end, exercising is all that is left to do.
+      const ends = american && terms.time === 0;
+      return { ...value, exerciseNow: ends && value.price > 0 };
     };
     return { priceAt: (volatility) => valueAt(volatility).price, valueAt, precision: 1e-12 };
   }
@@ -211,22 +211,18 @@ function termsOf(
   checkUnderlying(underlying);
   checkMarket(market);
 
-  const valuationDay = dayNumber("market.valuationDate", market.valuationDate);
-  const expirationDay = dayNumber(`${name}.expiration`, option.expiration);
-  if (expirationDay < valuationDay) {
-    throw new RangeError(
-      `${name}.expiration (${option.expiration}) is before market.valuationDate (${market.valuationDate}).`,
-    );
-  }
-
-  const dividends = dividendsWithin(underlying.dividends ?? [], valuationDay, expirationDay).map(
+  const [valuation, expiration] = lifeOf(option, market, name);
+  const dividends = dividendsWithin(underlying.dividends ?? [], valuation, expiration).map(
     ({ exDate, amount }) => {
-      const exDay = dayNumber("underlying.dividends", exDate);
+      const drop = dayOf("underlying.dividends", exDate);
       return {
-        time: yearsBetween(valuationDay, exDay),
+        time: yearsBetween(valuation, drop),
         // Whoever exercises before the ex-date gets the dividend, and that takes
-        // an open market. On a weekend, the answer is as if it were open.
-        lastExercise: yearsBetween(valuationDay, Math.max(valuationDay, lastWeekdayBefore(exDay))),
+        // an open market. After the close, the answer is as if it were open.
+        lastExercise: yearsBetween(
+          valuation,
+          Math.max(valuation, lastCloseBefore(drop, expiration)),
+        ),
         amount,
       };
     },
@@ -236,17 +232,36 @@ function termsOf(
     type: option.type,
     strike: option.strike,
     payout: isBinary(option) ? option.payout : undefined,
-    time: yearsBetween(valuationDay, expirationDay),
+    time: yearsBetween(valuation, expiration),
     rate: market.rate,
     dividendYield: underlying.dividendYield ?? 0,
     dividends,
-    barrier: hasBarrier(option)
-      ? barrierTerms(option.barrier, valuationDay, expirationDay)
-      : undefined,
+    barrier: hasBarrier(option) ? barrierTerms(option.barrier, valuation, expiration) : undefined,
   };
   const earlyExercise = option.style === "american" && canPayToExerciseEarly(terms);
   const hasFormula = terms.time === 0 || (dividends.length === 0 && !earlyExercise);
   return { ...terms, earlyExercise, hasFormula };
+}
+
+/** From which moment until which the option is priced. Both have a time of day, or neither has. */
+function lifeOf(
+  option: AnyOption,
+  market: Market,
+  name: string,
+): [valuation: number, expiration: number] {
+  const valuation = momentOf("market.valuationDate", market.valuationDate);
+  const expiration = momentOf(`${name}.expiration`, option.expiration);
+  const from = `market.valuationDate (${market.valuationDate})`;
+  const until = `${name}.expiration (${option.expiration})`;
+  if (valuation.hasTime !== expiration.hasTime) {
+    throw new TypeError(
+      valuation.hasTime
+        ? `${from} has a time, but ${until} has none. Add the time at which the option ends, such as "${option.expiration} 16:00", or leave both without one.`
+        : `${until} has a time, but ${from} has none. Add the time to value the option at, such as "${market.valuationDate} 10:00", or leave both without one.`,
+    );
+  }
+  if (expiration.at < valuation.at) throw new RangeError(`${until} is before ${from}.`);
+  return [valuation.at, expiration.at];
 }
 
 /**
@@ -256,16 +271,16 @@ function termsOf(
  */
 function barrierTerms(
   { level, type, monitoring, rebate = 0 }: Barrier,
-  valuationDay: number,
-  expirationDay: number,
+  valuation: number,
+  expiration: number,
 ): BarrierTerms {
   const starts = type === "up-and-in" || type === "down-and-in";
-  const closes = [...weekdaysBetween(valuationDay, expirationDay), expirationDay];
+  const closes = [...closesBetween(valuation, expiration), expiration];
   return {
     level,
     side: type === "up-and-out" || type === "up-and-in" ? 1 : -1,
     checks:
-      monitoring === "daily" ? closes.map((day) => yearsBetween(valuationDay, day)) : undefined,
+      monitoring === "daily" ? closes.map((close) => yearsBetween(valuation, close)) : undefined,
     atHit: starts ? 0 : rebate,
     lessAtExpiration: starts ? rebate : 0,
     starts,

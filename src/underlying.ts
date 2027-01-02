@@ -7,11 +7,11 @@ import {
   checkObject,
   checkPositive,
 } from "./checks.js";
-import { dayNumber } from "./dates.js";
+import { dayOf } from "./dates.js";
 
 /** A cash dividend of a stock. */
 export interface Dividend {
-  /** The ex-dividend date, not the payment date, as "YYYY-MM-DD". */
+  /** The ex-dividend date, not the payment date, as "YYYY-MM-DD". It never has a time. */
   readonly exDate: string;
   /** Cash per share. */
   readonly amount: number;
@@ -68,7 +68,7 @@ export function checkUnderlying(underlying: Partial<Underlying>): void {
     dividends.forEach((dividend: Dividend, index) => {
       const name = `underlying.dividends[${index}]`;
       checkObject(name, dividend, DIVIDEND_FIELDS);
-      dayNumber(`${name}.exDate`, dividend.exDate);
+      dayOf(`${name}.exDate`, dividend.exDate);
       checkNotNegative(`${name}.amount`, dividend.amount);
     });
     if (dividends.length > 0 && dividendYield !== undefined) {
@@ -94,15 +94,15 @@ export function checkVolatility(
 /**
  * The dividends that matter to an option: the share price still has to drop
  * for them, and does so no later than the expiration date. On the ex-date
- * itself the spot price has dropped already.
+ * itself the spot price has dropped already, as it does when that day starts.
  */
 export function dividendsWithin(
   dividends: readonly Dividend[],
-  valuationDay: number,
-  expirationDay: number,
+  valuation: number,
+  expiration: number,
 ): Dividend[] {
   return dividends.filter(({ exDate, amount }) => {
-    const day = dayNumber("exDate", exDate);
-    return amount > 0 && day > valuationDay && day <= expirationDay;
+    const drop = dayOf("exDate", exDate);
+    return amount > 0 && drop > valuation && drop <= expiration;
   });
 }

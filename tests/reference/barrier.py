@@ -147,15 +147,17 @@ def continuous(spot, now, option, market, barrier):
     return result
 
 
-def daily(option, market, barrier, size):
-    """On a grid of `size` share prices, even in their logarithms, with one at the barrier."""
+def daily(option, market, barrier, size, closes=None):
+    """On a grid of `size` share prices, even in their logarithms, with one at the barrier.
+
+    `closes` are the days from now at which it counts, if they are not whole ones."""
     (kind, strike), (days, dividends, rate, volatility) = option, market
     hit, level, rebate = barrier
     side = 1 if hit.startswith("up") else -1
     sign = 1 if kind == "call" else -1
     out = hit.endswith("out")
     cash = dict(dividends)
-    closes = {day for day in range(1, days) if weekday(day) < 5} | {days}
+    closes = closes or {day for day in range(1, days) if weekday(day) < 5} | {days}
 
     edge = math.log(level)
     width = 9 * volatility * math.sqrt(days / 365) + 0.3

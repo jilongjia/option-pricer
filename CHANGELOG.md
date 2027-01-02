@@ -4,6 +4,17 @@ What changed in each version, the newest first. While versions start with 0, nam
 and behavior may still change: from 0.1 to 0.2 your code may have to change, from
 0.1.0 to 0.1.1 it should not.
 
+## Unreleased
+
+- `valuationDate` and `expiration` can have a time of day, as in `"2026-12-28 10:00"`, and
+  the hours and minutes then count. On its last day an option was worth only what
+  exercising it pays; now it can be priced until the minute it ends. All five functions
+  take such times. Dates without one give the same prices as before.
+- `createOptionPricer` and `createStrategyPricer` are more exact close to the strike for
+  two kinds of American option: calls with a dividend that is large for the time left,
+  and options over years at a volatility of a few percent. With a strike of 100, prices
+  could be off by a few cents, and in rare cases by ten.
+
 ## 0.3.0 (2027-01-01)
 
 - Barrier options, which end or only start to count when the share price hits a level:

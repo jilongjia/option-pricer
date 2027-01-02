@@ -63,8 +63,9 @@ describe("the examples give what their comments say", () => {
     ["a binary option from two ordinary ones", 4, ["result.price"]],
     ["a barrier option", 5, ["result.price", "result.delta"]],
     ["implied volatility", 6, ["volatility"]],
-    ["many spot prices", 7, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
-    ["many spot prices of a strategy", 8, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
+    ["the last hours", 7, ["result.price", "result.theta"]],
+    ["many spot prices", 8, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
+    ["many spot prices of a strategy", 9, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
   ] as const)("%s", (_name, index, names) => {
     const { claims } = run(examples[index]!);
     expect(claims.map(({ name }) => name)).toEqual(names);
@@ -72,7 +73,7 @@ describe("the examples give what their comments say", () => {
   });
 
   test("there are no others", () => {
-    expect(examples).toHaveLength(9);
+    expect(examples).toHaveLength(10);
   });
 });
 
@@ -152,8 +153,16 @@ test("the errors it shows are the ones that come", () => {
   );
 });
 
-test("its way to write today's date gives one that is accepted", () => {
-  const today = /`(new Date\(\)\.toLocaleDateString\([^`]+)`/.exec(readme)![1]!;
-  const date: unknown = new Function(`return ${today};`)();
-  expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+test("its ways to write today's date and the time now give text that is accepted", () => {
+  const written = (pattern: RegExp) =>
+    new Function(`return ${pattern.exec(readme)![1]};`)() as string;
+  const today = written(/`(new Date\(\)\.toLocaleDateString\([^`]+)`/);
+  const now = written(/`(new Date\(\)\.toLocaleString\([^`]+)`/);
+  expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(now).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  for (const date of [today, now]) {
+    const option = { type: "put", style: "american", strike: 95, expiration: date } as const;
+    const market = { valuationDate: date, rate: 0.04 };
+    expect(api.priceOption(option, { spot: 90, volatility: 0.3 }, market).price).toBe(5);
+  }
 });

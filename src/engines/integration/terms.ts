@@ -1,3 +1,4 @@
+import { DAYS_PER_YEAR } from "../../dates.js";
 import type { OptionType } from "../../products/index.js";
 import type { Step } from "./daily-step.js";
 
@@ -43,6 +44,12 @@ export const PANEL = 2;
 const SMALLEST_VOLATILITY = 1e-7;
 const LARGEST_DEVIATION = 20;
 
+/**
+ * Closes are at least this far apart, in years, a little less for rounding. Only
+ * the first one, and those next to a dividend, can be closer to another moment.
+ */
+const DAY = 0.999 / DAYS_PER_YEAR;
+
 /** A moment at which something happens, and the time from the one before it. */
 export interface Moment {
   readonly time: number;
@@ -68,7 +75,7 @@ export interface Moment {
 
 export interface KnockOutTerms extends KnockOutInputs {
   readonly moments: readonly Moment[];
-  /** Width of the panels that checks without a dividend share, counted from the barrier. */
+  /** Width of the panels that checks share, counted from the barrier: see `isShared`. */
   readonly width: number;
   /** How one such check follows from the next, by the time between them. */
   readonly steps: Map<number, Step>;
@@ -103,8 +110,27 @@ export function termsOf(inputs: KnockOutInputs): KnockOutTerms {
         ...endAfter(inputs, volatility, previous),
       };
     });
-  const width = Math.min(PANEL, PANEL * Math.min(...moments.map(({ spread }) => spread)));
+  const spreads = moments.filter(({ step }) => step >= DAY).map(({ spread }) => spread);
+  const width = PANEL * Math.min(1, ...spreads);
   return { ...inputs, volatility, moments, width, steps: new Map() };
+}
+
+/**
+ * Whether the panels at a moment can be those that the checks share: at a check
+ * without a dividend, with at least a day to the moments before and after it. A
+ * shorter time needs panels of its own, as narrow as the price moves little in it.
+ */
+export function isShared({ moments, barrier }: KnockOutTerms, index: number): boolean {
+  const { checked, drop, step } = moments[index]!;
+  const next = moments[index + 1];
+  return (
+    barrier.checks !== undefined &&
+    checked &&
+    drop === 0 &&
+    step >= DAY &&
+    next !== undefined &&
+    next.step >= DAY
+  );
 }
 
 /**

@@ -74,7 +74,7 @@ export function finiteDifferencesAtAnySpot(
 
   return (spot) => {
     const y = Math.log(forwardOf(spot));
-    if (!mayRunOut(terms, y, fine.grid.start)) {
+    if (!mayRunOut(terms, y, fine.grid.start) && !mayBeExercised(terms, y, fine.grid)) {
       if (covers(fine.grid, y) && covers(coarse.grid, y)) {
         const payoff = earlyExercise ? sign * (spot - strike) : 0;
         const cell = cellOf(fine.grid, y);
@@ -103,6 +103,30 @@ function mayRunOut(terms: TableTerms, y: number, bottom: number): boolean {
     y < zeroWithin(terms, CLEAR_OF_ZERO) ||
     (bottom < zeroWithin(terms, CLEAR_OF_BOTTOM) && y < bottom + away(CLEAR_OF_BOTTOM, deviation))
   );
+}
+
+/**
+ * Whether the option may still be exercised at a profit from a price that the
+ * table does not reach, or only just. Close to its end the table takes for
+ * certain that an option out of the money comes to nothing.
+ */
+function mayBeExercised(terms: TableTerms, y: number, grid: Grid): boolean {
+  if (!terms.earlyExercise) return false;
+  const clear = away(CLEAR_OF_BOTTOM, terms.deviation);
+  /** How far out of the money: down for a call, and up for a put. */
+  const out = (at: number) => -terms.sign * at;
+  const end = out(terms.sign > 0 ? grid.start : grid.start + (grid.size - 1) * grid.spacing);
+  const furthest = out(furthestExercise(terms)) + clear;
+  return end < furthest && out(y) < furthest && out(y) > end - clear;
+}
+
+/**
+ * The price furthest out of the money at which exercising can ever pay. That is
+ * where the share price is the strike, now or at expiration: with interest and
+ * yield the forward price is another one.
+ */
+function furthestExercise({ sign, growth, time }: TableTerms): number {
+  return sign > 0 ? Math.min(0, growth * time) : Math.max(0, growth * time);
 }
 
 /** The price from which the dividends use up the share if it falls by this many standard deviations. */
@@ -136,13 +160,18 @@ function gridsAroundStrike(terms: TableTerms, spaces: number): Grid[] {
   let middle = 1 + dropAtExpiration(terms);
   const between = dropsBetween(terms);
   // The same goes for a put on a share that its dividends may use up.
-  const bottom = Math.log(between.reduce((sum, { amount }) => sum + amount, middle)) - reach;
-  if (sign < 0 && terms.drops.length > 0 && bottom < zeroWithin(terms, CLEAR_OF_BOTTOM)) {
+  const all = Math.log(between.reduce((sum, { amount }) => sum + amount, middle));
+  if (sign < 0 && terms.drops.length > 0 && all - reach < zeroWithin(terms, CLEAR_OF_BOTTOM)) {
     further = Math.max(further, reach);
   }
-  const taller = Math.min(TALLEST * usual, Math.ceil((further + reach) / spacing));
-  const below = sign < 0 ? taller : usual;
-  const above = sign > 0 ? taller : usual;
+  // On the other side it has to reach all prices at which exercising can pay. Ahead
+  // of dividends, for a call, that is down to the strike, and so below the middle.
+  let other = 0;
+  if (earlyExercise) other = Math.max(0, sign * ((sign > 0 ? all : 0) - furthestExercise(terms)));
+  const sizeFor = (distance: number) =>
+    Math.min(TALLEST * usual, Math.ceil((distance + reach) / spacing));
+  const below = sizeFor(sign < 0 ? further : other);
+  const above = sizeFor(sign > 0 ? further : other);
 
   // The payoff bends at the strike, so that is a point of the last grid.
   const grids: Grid[] = [];

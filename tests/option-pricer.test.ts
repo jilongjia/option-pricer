@@ -110,6 +110,26 @@ describe("the prices are those that each spot price gets by itself", () => {
       call,
       { volatility: 0.05, dividendYield: 0.004 },
     ],
+    [
+      "a call with a dividend so large that the strike is at the end of the usual table",
+      { ...call, expiration: "2027-01-11" },
+      { volatility: 0.1, dividends: [{ exDate: "2027-01-06", amount: 15 }] },
+    ],
+    [
+      "a call with the strike at the end of even the tallest table",
+      { ...call, expiration: "2026-12-31" },
+      { volatility: 0.02, dividends: [{ exDate: "2026-12-30", amount: 9.03 }] },
+    ],
+    [
+      "a put with more interest until expiration than the share price moves",
+      { ...put, expiration: "2035-12-28" },
+      { volatility: 0.02 },
+    ],
+    [
+      "a call with more yield until expiration than the share price moves",
+      { ...call, expiration: "2035-12-28" },
+      { volatility: 0.02, dividendYield: 0.08 },
+    ],
     ["without volatility", put, { ...stock, volatility: 0 }],
     ["at a volatility of 300%", put, { ...stock, volatility: 3 }],
   ])("%s", SLOW, (_name, option, inputs) => {

@@ -11,6 +11,7 @@ import {
   distanceOf,
   edgeOf,
   isHit,
+  isShared,
   payoff,
   priceOf,
 } from "./terms.js";
@@ -43,7 +44,7 @@ export function pointsFrom(
     const [near, far] = boundsAt(terms, i, nearest, furthest);
     const start = barrier.checks ? (moment.checked ? edgeOf(terms, moment) : near) : 0;
 
-    if (barrier.checks && moment.checked && moment.drop === 0 && next) {
+    if (next && isShared(terms, i)) {
       const first = Math.max(0, Math.floor(near / terms.width));
       const size = Math.max(0, Math.ceil(far / terms.width) - first);
       const edges = Array.from({ length: size + 1 }, (_, k) => (first + k) * terms.width);

@@ -9,6 +9,7 @@ Option pricing for stocks and stock indices, in TypeScript and JavaScript.
 - **Binary options**, which pay a fixed amount or nothing.
 - **Barrier options**, which end or start to count when the share price hits a level.
 - **Implied volatility** from a market price.
+- **Hours and minutes** in the last days of an option, also on the day it ends.
 - **Many share prices at once**, for charts of an option or a strategy: hundreds in a
   fraction of a second.
 
@@ -81,7 +82,7 @@ Each works by itself. If you do not know the volatility, find it with
 | `type` | `"call"` or `"put"` |
 | `style` | `"american"`, which can be exercised on any day, or `"european"`, only on the last. Options on single US stocks are American; many on indices are European |
 | `strike` | The strike price |
-| `expiration` | The last day of the option |
+| `expiration` | The last day of the option, in its [last days](#count-the-hours-in-the-last-days) with the time at which it ends |
 | `payout` | Only for a [binary option](#price-a-binary-option): what it pays if it does |
 | `barrier` | Only for a [barrier option](#price-a-barrier-option): where the barrier is and what it does |
 
@@ -98,14 +99,15 @@ Each works by itself. If you do not know the volatility, find it with
 
 | Field | |
 | --- | --- |
-| `valuationDate` | The day to value the option on, usually today |
+| `valuationDate` | The day to value the option on, usually today, in its [last days](#count-the-hours-in-the-last-days) with a time |
 | `rate` | Yearly risk-free interest rate: `0.04` for 4%. Usually the yield of government debt that ends at about the same time as the option |
 
 - **Percentages are decimals.** 4% is `0.04`, not `4`. `rate` and `dividendYield` are
   continuously compounded; `Math.log(1 + 0.04)` turns 4% a year into that. The
   difference is small.
-- **Dates are text**, `"YYYY-MM-DD"`. For today, take the date where the option is
-  traded. For the US, this gives it (Sweden writes dates in this way):
+- **Dates are text**, `"YYYY-MM-DD"`, or `"YYYY-MM-DD HH:MM"` with a time. For today,
+  take the date where the option is traded. For the US, this gives it (Sweden writes
+  dates in this way):
   `new Date().toLocaleDateString("sv-SE", { timeZone: "America/New_York" })`.
   `new Date().toISOString()` gives the date in UTC, which in the evening in New York
   is already the next day.
@@ -306,7 +308,8 @@ Without the barrier, this call is worth 6.335.
   it more likely that the option ends. At 115, the delta of the call above is -0.179.
   Delta and gamma get very large there in the last days.
 - **Holidays are not known.** With `"daily"`, they count as days with a close. The last
-  day always counts.
+  day always counts. If you fill in [times](#count-the-hours-in-the-last-days), the close
+  of every day is at the time at which the option ends.
 - **Only European options can have one**, with one level for the whole life of the
   option, and without a `payout`.
 - **It works in the other functions too**, but not in `solveImpliedVolatility`: the
@@ -343,6 +346,46 @@ It gives `undefined` when no single volatility fits:
 - The price is higher than the option is worth at a volatility of 1000%.
 - Many volatilities fit. That is common for American puts deep in the money, which
   are worth exactly what exercising them pays.
+
+## Count the hours in the last days
+
+Without a time of day, time is counted in whole days, and on its last day an option is
+worth only what exercising it pays. Add a time to both dates, and the hours and minutes
+count too. This call on an index ends in six hours:
+
+```ts
+import { priceOption } from "option-pricer";
+
+const result = priceOption(
+  { type: "call", style: "european", strike: 6000, expiration: "2026-12-28 16:00" },
+  { spot: 6000, volatility: 0.15 },
+  { valuationDate: "2026-12-28 10:00", rate: 0.04 },
+);
+
+result.price; // 9.48
+result.theta; // -19.12
+```
+
+- **Both dates need a time, or neither.** Write it as `"YYYY-MM-DD HH:MM"`, with 24 hours
+  to a day: three in the afternoon is `15:00`, and `03:00` is at night. Seconds may follow.
+- **Both are times on a clock where the option is traded.** For now in New York, this
+  gives the text to fill in:
+  `new Date().toLocaleString("sv-SE", { timeZone: "America/New_York" })`.
+  (`"sv-SE"` is for Sweden, where dates and times happen to be written in this way.)
+- **Look up when the option ends.** Most US options do at 16:00 in New York, but the
+  monthly ones on the S&P 500 are settled at the opening prices of their last morning.
+- **Nights and weekends count** like any other hours. Some services only count the hours
+  in which the market is open, and then give another volatility for the same price. In
+  the last days that makes a large difference, so find the volatility with
+  [`solveImpliedVolatility`](#find-the-implied-volatility) and the same two times.
+- **Theta is still for a whole day.** With less than a day left it can be more than the
+  price, as above. Divide it by 24 for one hour.
+- **Ex-dividend dates have no time.** The share price drops when the day starts. The last
+  chance to exercise ahead of that is the close before it, which is taken to be at the
+  time of day at which the option ends. Earlier on that day, `exerciseNow` is mostly
+  `false` for a call, as nothing is lost by waiting: ask for the time of the close.
+
+All five functions take these times.
 
 ## Price at many spot prices
 
@@ -396,9 +439,9 @@ pricer.priceAt(90); // -3.187
 
 - **These are prices of a model**, which takes one volatility until the
   expiration. The market may pay something else. None of this is investment advice.
-- **Time is counted in whole calendar days**, 365 to a year. In the last days that is
-  coarse: with one day left, the price can be off by a tenth or more. On the
-  expiration date itself, an option is worth only what exercising it pays.
+- **Time is counted in calendar days**, 365 to a year. If the dates have no time of day,
+  these are whole days. In the last days that is coarse: with one day left, the price can
+  be off by a tenth or more, so [fill in the times](#count-the-hours-in-the-last-days).
 - **Options can only be exercised while the market is open.** Ahead of a dividend,
   Saturdays and Sundays are left out, but holidays are not known. If the market is
   closed on the weekday before an ex-dividend date, fill in the day after the last
@@ -417,7 +460,7 @@ You do not choose a method; it takes the fastest one that is right for the optio
 | Options | Method | Time for one |
 | --- | --- | --- |
 | European without cash dividends, and American ones never worth exercising early, such as calls on a stock without dividends | The Black-Scholes-Merton formula | About a hundredth of a millisecond |
-| With a barrier | Integration: from the expiration back to today, from one close or dividend to the one before | Looked at every day, 0.01 seconds over three months, about 0.1 over a year, and up to 0.5 over three years. Looked at all the time, a few milliseconds or less |
+| With a barrier | Integration: from the expiration back to today, from one close or dividend to the one before | Looked at every day, 0.01 seconds over three months, about 0.1 over a year, and up to 0.6 over three years. Looked at all the time, a few milliseconds or less |
 | All others | Finite differences: from the expiration back to today, on a grid of share prices | Tens of milliseconds, and more with many dividends |
 
 Every dividend before the expiration adds to the time of finite differences. Over two
@@ -456,11 +499,12 @@ no grid is needed.
 | QuantLib, with a barrier looked at all the time, without cash dividends | 384 | below 0.000000001 |
 | The same with cash dividends: a second method written for this check | 80 | below 0.00005 |
 | With a barrier looked at every day, with and without cash dividends: another second method | 112 | below 0.00005 |
+| With times of day, from five minutes to a month before the end: QuantLib (120), and second methods with cash dividends or daily closes (134) | 254 | below 0.00005 |
 
 - The share price is 100 in all of them, so 0.001 is a tenth of a cent on a $100
   stock. The binary options pay 10.
 - `createOptionPricer` is compared with `priceOption`, for 140 options drawn at random
-  and 24 chosen ones: the difference is below 0.0002. It is also checked against the
+  and 28 chosen ones: the difference is below 0.0002. It is also checked against the
   answers with cash dividends, and every third American one from QuantLib.
 - `createStrategyPricer` is compared with `priceStrategy`, for seven strategies: the
   difference is below 0.00001.
@@ -502,7 +546,7 @@ npm run check
 | `src/underlying.ts` | The stock or index: spot price, volatility, dividends |
 | `src/market.ts` | The valuation date and the interest rate |
 | `src/engines` | The pricing methods, one folder each, and the Greeks that a method does not give itself |
-| `src/dates.ts` | From calendar dates to time in years |
+| `src/dates.ts` | From calendar dates and times of day to time in years |
 | `src/math` | Mathematics shared by the other parts |
 | `src/checks.ts` | Checks on what was filled in |
 | `tests/reference` | Answers from other sources that the prices are checked against |

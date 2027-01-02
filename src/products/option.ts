@@ -6,12 +6,12 @@ import {
   checkPositive,
   show,
 } from "../checks.js";
-import { dayNumber } from "../dates.js";
+import { momentOf } from "../dates.js";
 import { type Barrier, checkBarrier } from "./barrier.js";
 
 export type OptionType = "call" | "put";
 
-/** An American option can be exercised on any day, a European one only at expiration. */
+/** An American option can be exercised at any time, a European one only at expiration. */
 export type OptionStyle = "american" | "european";
 
 /** A plain call or put on one share. */
@@ -20,7 +20,10 @@ export interface VanillaOption {
   /** Options on single US stocks are American; many on indices are European. */
   readonly style: OptionStyle;
   readonly strike: number;
-  /** The last day of the option, as "YYYY-MM-DD". */
+  /**
+   * The last day of the option, as "YYYY-MM-DD". If `valuationDate` has a time,
+   * this needs one too: when the option ends, such as "2027-01-27 16:00".
+   */
   readonly expiration: string;
 }
 
@@ -34,7 +37,10 @@ export interface BinaryOption {
   /** Only the share price at expiration counts. American ones are not supported. */
   readonly style: "european";
   readonly strike: number;
-  /** The last day of the option, as "YYYY-MM-DD". */
+  /**
+   * The last day of the option, as "YYYY-MM-DD". If `valuationDate` has a time,
+   * this needs one too: when the option ends, such as "2027-01-27 16:00".
+   */
   readonly expiration: string;
   /** What it pays if it does. The price is in the same unit: per contract, if this is. */
   readonly payout: number;
@@ -49,7 +55,10 @@ export interface BarrierOption {
   /** American ones are not supported. */
   readonly style: "european";
   readonly strike: number;
-  /** The last day of the option, as "YYYY-MM-DD". */
+  /**
+   * The last day of the option, as "YYYY-MM-DD". If `valuationDate` has a time,
+   * this needs one too: when the option ends, such as "2027-01-27 16:00".
+   */
   readonly expiration: string;
   /** Where the barrier is, what hitting it does, and when the share price is looked at. */
   readonly barrier: Barrier;
@@ -89,7 +98,7 @@ export function checkOption(
   checkOneOf(`${name}.type`, option.type, ["call", "put"]);
   checkOneOf(`${name}.style`, option.style, ["american", "european"]);
   checkPositive(`${name}.strike`, option.strike);
-  dayNumber(`${name}.expiration`, option.expiration);
+  momentOf(`${name}.expiration`, option.expiration);
   if (isBinary(option)) {
     checkNotNull(`${name}.payout`, option.payout);
     checkPositive(`${name}.payout`, option.payout);
