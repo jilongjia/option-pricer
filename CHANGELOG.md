@@ -4,7 +4,7 @@ What changed in each version, the newest first. While versions start with 0, nam
 and behavior may still change: from 0.1 to 0.2 your code may have to change, from
 0.1.0 to 0.1.1 it should not.
 
-## Unreleased
+## 0.4.0 (2027-01-02)
 
 - **Your code has to change:** the `expiration` of an option is now called
   `expirationDate`, like `valuationDate` and `exDate`. Write the new name wherever you
