@@ -74,7 +74,7 @@ def case(kind, rate, dividend_yield, strike, days, volatility):
     return {
         "type": kind,
         "strike": strike,
-        "expiration": (VALUATION + datetime.timedelta(days=days)).isoformat(),
+        "expirationDate": (VALUATION + datetime.timedelta(days=days)).isoformat(),
         "volatility": volatility,
         "rate": rate,
         "dividendYield": dividend_yield,

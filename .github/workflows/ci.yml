@@ -48,7 +48,7 @@ jobs:
           cat > try.mjs <<'EOF'
           import { priceOption } from "option-pricer";
           const { price } = priceOption(
-            { type: "put", style: "american", strike: 95, expiration: "2027-01-27" },
+            { type: "put", style: "american", strike: 95, expirationDate: "2027-01-27" },
             { spot: 100, volatility: 0.3, dividends: [{ exDate: "2027-01-12", amount: 1 }] },
             { valuationDate: "2026-12-28", rate: 0.04 },
           );

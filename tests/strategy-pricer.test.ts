@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
+  type BinaryOption,
   type Market,
   type StrategyLeg,
   type Underlying,
+  type VanillaOption,
   createOptionPricer,
   createStrategyPricer,
   priceStrategy,
@@ -13,25 +15,26 @@ const market: Market = { valuationDate: "2026-12-28", rate: 0.04 };
 const volatile = { volatility: 0.3 };
 const stock = { ...volatile, dividends: [{ exDate: "2027-01-12", amount: 1 }] };
 
-const put: StrategyLeg = {
+const put: VanillaOption & { quantity: number } = {
   type: "put",
   style: "american",
   strike: 95,
-  expiration: "2027-01-27",
+  expirationDate: "2027-01-27",
   quantity: 1,
 };
-const call: StrategyLeg = { ...put, type: "call" };
-const binary: StrategyLeg = { ...call, style: "european", payout: 10 };
+const call: typeof put = { ...put, type: "call" };
+const binary: BinaryOption & { quantity: number } = { ...call, style: "european", payout: 10 };
 
-const condor: StrategyLeg[] = [
+const condor = [
   { ...put, strike: 90, quantity: 1, volatility: 0.34 },
   { ...put, strike: 95, quantity: -1, volatility: 0.32 },
   { ...call, strike: 105, quantity: -1, volatility: 0.28 },
   { ...call, strike: 110, quantity: 1, volatility: 0.27 },
 ];
-const calendar: StrategyLeg[] = [
+const shares: StrategyLeg = { quantity: 1, type: "underlying" };
+const calendar = [
   { ...put, strike: 100, quantity: -1 },
-  { ...put, strike: 100, quantity: 1, expiration: "2027-06-28" },
+  { ...put, strike: 100, quantity: 1, expirationDate: "2027-06-28" },
 ];
 
 describe("the prices are those that priceStrategy gives at each spot price", () => {
@@ -64,6 +67,21 @@ describe("the prices are those that priceStrategy gives at each spot price", () 
       },
     ],
     ["one leg", [put], volatile],
+    [
+      "a covered call with a dividend",
+      [shares, { ...call, strike: 105, quantity: -1, volatility: 0.28 }],
+      { dividends: stock.dividends },
+    ],
+    [
+      "a collar on a hundred shares",
+      [
+        { ...shares, quantity: 100 },
+        { ...put, quantity: 100, volatility: 0.32 },
+        { ...call, strike: 105, quantity: -100, volatility: 0.28 },
+      ],
+      { dividendYield: 0.015 },
+    ],
+    ["nothing but shares, sold", [{ ...shares, quantity: -2 }], {}],
   ])("%s", SLOW, (_name, legs, underlying) => {
     const { priceAt } = createStrategyPricer(legs, underlying, market);
     for (const spot of [5, 60, 88, 95, 100, 104.7, 112, 160, 600]) {
@@ -81,6 +99,14 @@ describe("the prices are those that priceStrategy gives at each spot price", () 
     const spots = [0, 80, 90, 93, 95, 100, 105, 108, 110, 130];
     expect(spots.map(priceAt)).toEqual([-5, -5, -5, -2, 0, 0, 0, -3, -5, -5]);
   });
+});
+
+test("shares are worth the spot price, also at 0", () => {
+  const { quantity: _, ...option } = call;
+  const { priceAt } = createStrategyPricer([shares, { ...call, quantity: -1 }], stock, market);
+  const alone = createOptionPricer(option, stock, market);
+  for (const spot of [0, 0.4, 70, 100, 130])
+    expect(priceAt(spot), `at ${spot}`).toBe(spot - alone.priceAt(spot));
 });
 
 test("it is the sum of the legs' own pricers, each times its quantity", () => {
@@ -132,8 +158,8 @@ describe("something wrong", () => {
     ["underlying.dividend is not a known field.", {}, { ...volatile, dividend: 1 }, {}],
     ["market.rate is 4, which means 400%. Write 4% as 0.04.", {}, volatile, { rate: 4 }],
     [
-      "legs[1].expiration (2026-12-27) is before market.valuationDate (2026-12-28).",
-      { expiration: "2026-12-27" },
+      "legs[1].expirationDate (2026-12-27) is before market.valuationDate (2026-12-28).",
+      { expirationDate: "2026-12-27" },
       volatile,
       {},
     ],
@@ -145,9 +171,19 @@ describe("something wrong", () => {
     expect(() => createStrategyPricer(legs, underlying, { ...market, ...on })).toThrow(message);
   });
 
+  test("with nothing but shares", () => {
+    const given = (underlying: object, on: object) => () =>
+      createStrategyPricer([shares], underlying, { ...market, ...on });
+    expect(given({ dividend: 1 }, {})).toThrow("underlying.dividend is not a known field.");
+    expect(given({}, { rate: 4 })).toThrow("market.rate is 4, which means 400%.");
+    expect(() => createStrategyPricer([shares], {}, market).priceAt(-1)).toThrow(
+      "spot must not be below 0, but is -1.",
+    );
+  });
+
   test("no legs", () => {
     expect(() => createStrategyPricer([], volatile, market)).toThrow(
-      "legs must be a list of at least one option with its quantity.",
+      "legs must be a list of at least one leg with its quantity.",
     );
   });
 });

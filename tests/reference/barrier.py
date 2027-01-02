@@ -73,7 +73,7 @@ def by_quantlib(kind, strike, days, volatility, rates, barrier):
     return {
         "type": kind,
         "strike": strike,
-        "expiration": date(days),
+        "expirationDate": date(days),
         "barrier": {"level": level, "type": hit, "monitoring": "continuous", "rebate": rebate},
         "volatility": volatility,
         "rate": rate,
@@ -214,7 +214,7 @@ def case(monitoring, market, option, barrier):
     return left, {
         "type": kind,
         "strike": strike,
-        "expiration": date(days),
+        "expirationDate": date(days),
         "barrier": {"level": level, "type": hit, "monitoring": monitoring, "rebate": rebate},
         "rate": rate,
         "volatility": volatility,

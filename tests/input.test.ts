@@ -13,7 +13,7 @@ const option: VanillaOption = {
   type: "put",
   style: "european",
   strike: 95,
-  expiration: "2027-01-27",
+  expirationDate: "2027-01-27",
 };
 const underlying: Underlying = { spot: 100, volatility: 0.3 };
 const market: Market = { valuationDate: "2026-12-28", rate: 0.04 };
@@ -43,7 +43,7 @@ test("only these names are public", () => {
 });
 
 describe("something missing", () => {
-  test.each(["type", "style", "strike", "expiration"])("option.%s", (name) => {
+  test.each(["type", "style", "strike", "expirationDate"])("option.%s", (name) => {
     expect(message({ option: { [name]: undefined } })).toBe(`option.${name} is missing.`);
   });
   test.each(["spot", "volatility"])("underlying.%s", (name) => {
@@ -95,8 +95,8 @@ describe("something wrong", () => {
     [{ option: { strike: 0 } }, "option.strike must be above 0, but is 0."],
     [{ option: { strike: "95" } }, 'option.strike must be a number, but is "95".'],
     [
-      { option: { expiration: "2026-12-27" } },
-      "option.expiration (2026-12-27) is before market.valuationDate (2026-12-28).",
+      { option: { expirationDate: "2026-12-27" } },
+      "option.expirationDate (2026-12-27) is before market.valuationDate (2026-12-28).",
     ],
     [{ option: { payout: 0 } }, "option.payout must be above 0, but is 0."],
     [{ option: { payout: "10" } }, 'option.payout must be a number, but is "10".'],
@@ -147,8 +147,8 @@ describe("something wrong", () => {
     20270127,
   ])("the date %j", (date) => {
     const expected =
-      /^(option\.expiration|market\.valuationDate) must be a date written as "YYYY-MM-DD", or a date and a 24-hour time written as "YYYY-MM-DD HH:MM", but is /;
-    expect(message({ option: { expiration: date } })).toMatch(expected);
+      /^(option\.expirationDate|market\.valuationDate) must be a date written as "YYYY-MM-DD", or a date and a 24-hour time written as "YYYY-MM-DD HH:MM", but is /;
+    expect(message({ option: { expirationDate: date } })).toMatch(expected);
     expect(message({ market: { valuationDate: date } })).toMatch(expected);
   });
 
@@ -163,38 +163,38 @@ describe("something wrong", () => {
 describe("times of day", () => {
   test("only one of the two dates has one", () => {
     expect(message({ market: { valuationDate: "2026-12-28 10:00" } })).toBe(
-      'market.valuationDate (2026-12-28 10:00) has a time, but option.expiration (2027-01-27) has none. Add the time at which the option ends, such as "2027-01-27 16:00", or leave both without one.',
+      'market.valuationDate (2026-12-28 10:00) has a time, but option.expirationDate (2027-01-27) has none. Add the time at which the option ends, such as "2027-01-27 16:00", or leave both without one.',
     );
-    expect(message({ option: { expiration: "2027-01-27 16:00" } })).toBe(
-      'option.expiration (2027-01-27 16:00) has a time, but market.valuationDate (2026-12-28) has none. Add the time to value the option at, such as "2026-12-28 10:00", or leave both without one.',
+    expect(message({ option: { expirationDate: "2027-01-27 16:00" } })).toBe(
+      'option.expirationDate (2027-01-27 16:00) has a time, but market.valuationDate (2026-12-28) has none. Add the time to value the option at, such as "2026-12-28 10:00", or leave both without one.',
     );
   });
 
   test("in a strategy, the message names the leg", () => {
-    const legs = ["2027-01-27 16:00", "2027-01-28"].map((expiration) => ({
+    const legs = ["2027-01-27 16:00", "2027-01-28"].map((expirationDate) => ({
       ...option,
       quantity: 1,
-      expiration,
+      expirationDate,
     }));
     expect(() =>
       priceStrategy(legs, underlying, { ...market, valuationDate: "2026-12-28 10:00" }),
-    ).toThrow("market.valuationDate (2026-12-28 10:00) has a time, but legs[1].expiration");
+    ).toThrow("market.valuationDate (2026-12-28 10:00) has a time, but legs[1].expirationDate");
   });
 
   test("the option has ended earlier on the same day", () => {
     expect(
       message({
-        option: { expiration: "2026-12-28 16:00" },
+        option: { expirationDate: "2026-12-28 16:00" },
         market: { valuationDate: "2026-12-28 16:00:01" },
       }),
     ).toBe(
-      "option.expiration (2026-12-28 16:00) is before market.valuationDate (2026-12-28 16:00:01).",
+      "option.expirationDate (2026-12-28 16:00) is before market.valuationDate (2026-12-28 16:00:01).",
     );
   });
 });
 
 describe("a field that is not known", () => {
-  const ofOption = "The fields of option are type, style, strike, expiration, payout, barrier.";
+  const ofOption = "The fields of option are type, style, strike, expirationDate, payout, barrier.";
   const ofUnderlying = "The fields of underlying are spot, volatility, dividends, dividendYield.";
   const ofMarket = "The fields of market are valuationDate, rate.";
   test.each([
@@ -218,10 +218,17 @@ describe("a field that is not known", () => {
   });
 
   test("a misspelled field is named, not only the one that is then missing", () => {
-    const { expiration, ...rest } = option;
-    expect(() => priceOption({ ...rest, expiry: expiration } as never, underlying, market)).toThrow(
-      `option.expiry is not a known field. ${ofOption}`,
-    );
+    const { expirationDate, ...rest } = option;
+    expect(() =>
+      priceOption({ ...rest, expiry: expirationDate } as never, underlying, market),
+    ).toThrow(`option.expiry is not a known field. ${ofOption}`);
+  });
+
+  test("the name that expirationDate had until 0.3.0", () => {
+    const { expirationDate, ...rest } = option;
+    expect(() =>
+      priceOption({ ...rest, expiration: expirationDate } as never, underlying, market),
+    ).toThrow(`option.expiration is not a known field. ${ofOption}`);
   });
 
   test("undefined counts as not given, whatever the field is called", () => {
@@ -334,7 +341,7 @@ describe("dividends", () => {
   test("more than the share price", () => {
     const dividends = [within, { exDate: "2027-01-27", amount: 100 }];
     expect(message({ underlying: { dividends } })).toBe(
-      "underlying.dividends until option.expiration add up to more than underlying.spot (100). They are cash per share.",
+      "underlying.dividends until option.expirationDate add up to more than underlying.spot (100). They are cash per share.",
     );
   });
 

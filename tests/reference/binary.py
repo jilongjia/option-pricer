@@ -46,7 +46,7 @@ def by_quantlib(kind, strike, days, volatility, rate, dividend_yield):
     return {
         "type": kind,
         "strike": strike,
-        "expiration": date(days),
+        "expirationDate": date(days),
         "volatility": volatility,
         "rate": rate,
         "dividendYield": dividend_yield,
@@ -88,7 +88,7 @@ def by_integration(market, strike, kind):
     return {
         "type": kind,
         "strike": strike,
-        "expiration": date(days),
+        "expirationDate": date(days),
         "rate": rate,
         "volatility": volatility,
         "dividends": [{"exDate": date(day), "amount": cash} for day, cash in dividends],

@@ -9,7 +9,7 @@ import {
 } from "./checks.js";
 import { dayOf } from "./dates.js";
 
-/** A cash dividend of a stock. */
+/** A cash dividend of a stock or ETF. */
 export interface Dividend {
   /** The ex-dividend date, not the payment date, as "YYYY-MM-DD". It never has a time. */
   readonly exDate: string;
@@ -17,14 +17,14 @@ export interface Dividend {
   readonly amount: number;
 }
 
-/** What the option is on, a stock or an index, as it is on the valuation date. */
+/** What the option is on, a stock, an ETF or an index, as it is on the valuation date. */
 export interface Underlying {
-  /** The price of the stock, or the level of the index. */
+  /** The price of the stock or ETF, or the level of the index. */
   readonly spot: number;
   /** Yearly volatility as a decimal: 0.3 is 30%. */
   readonly volatility: number;
   /**
-   * Cash dividends, for a stock. The share price drops by the amount on the
+   * Cash dividends, for a stock or ETF. The share price drops by the amount on the
    * ex-date, and the last day before it that is not a Saturday or Sunday is
    * the last chance to exercise an American option ahead of it. Dividends
    * outside the option's life are ignored, so one list serves options with

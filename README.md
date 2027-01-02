@@ -1,11 +1,12 @@
 # option-pricer
 
-Option pricing for stocks and stock indices, in TypeScript and JavaScript.
+Option pricing for stocks, ETFs and stock indices, in TypeScript and JavaScript.
 
 - **American and European** calls and puts, with early exercise.
 - **Cash dividends on their dates**, or an average yield for an index.
 - **Greeks** in the units that brokers show, and whether to exercise now.
-- **Strategies** of several options, such as an iron condor.
+- **Strategies** of several options, such as an iron condor, also with shares, such as a
+  covered call.
 - **Binary options**, which pay a fixed amount or nothing.
 - **Barrier options**, which end or start to count when the share price hits a level.
 - **Implied volatility** from a market price.
@@ -48,8 +49,8 @@ import { priceOption } from "option-pricer";
 
 const result = priceOption(
   // The option: what the contract says
-  { type: "put", style: "american", strike: 95, expiration: "2027-01-27" },
-  // The underlying: the stock or index it is on
+  { type: "put", style: "american", strike: 95, expirationDate: "2027-01-27" },
+  // The underlying: the stock, ETF or index it is on
   { spot: 100, volatility: 0.3, dividends: [{ exDate: "2027-01-12", amount: 1 }] },
   // The market: the day, and the interest rate
   { valuationDate: "2026-12-28", rate: 0.04 },
@@ -65,10 +66,10 @@ result.exerciseNow; // false
 | Function | You give | You get |
 | --- | --- | --- |
 | [`priceOption`](#what-you-get-back) | An option, the underlying, the market | Its price, its Greeks, and whether to exercise now |
-| [`priceStrategy`](#price-a-strategy) | A list of options, the underlying, the market | The same for all of them together, and for each one |
+| [`priceStrategy`](#price-a-strategy) | A list of options and shares, the underlying, the market | The same for all of them together, and for each one |
 | [`solveImpliedVolatility`](#find-the-implied-volatility) | An option, the underlying, the market, a market price | The volatility that gives that price |
 | [`createOptionPricer`](#price-at-many-spot-prices) | An option, the underlying, the market | A quick way to its price at any spot price |
-| [`createStrategyPricer`](#price-at-many-spot-prices) | A list of options, the underlying, the market | The same for all of them together |
+| [`createStrategyPricer`](#price-at-many-spot-prices) | A list of options and shares, the underlying, the market | The same for all of them together |
 
 Each works by itself. If you do not know the volatility, find it with
 `solveImpliedVolatility` and fill it in for the others.
@@ -80,9 +81,9 @@ Each works by itself. If you do not know the volatility, find it with
 | Field | |
 | --- | --- |
 | `type` | `"call"` or `"put"` |
-| `style` | `"american"`, which can be exercised on any day, or `"european"`, only on the last. Options on single US stocks are American; many on indices are European |
+| `style` | `"american"`, which can be exercised on any day, or `"european"`, only on the last. Options on US stocks and ETFs are American; many on indices are European |
 | `strike` | The strike price |
-| `expiration` | The last day of the option, in its [last days](#count-the-hours-in-the-last-days) with the time at which it ends |
+| `expirationDate` | The last day of the option, in its [last days](#count-the-hours-in-the-last-days) with the time at which it ends |
 | `payout` | Only for a [binary option](#price-a-binary-option): what it pays if it does |
 | `barrier` | Only for a [barrier option](#price-a-barrier-option): where the barrier is and what it does |
 
@@ -90,9 +91,9 @@ Each works by itself. If you do not know the volatility, find it with
 
 | Field | |
 | --- | --- |
-| `spot` | The price of the stock now, or the level of the index |
+| `spot` | The price of the stock or ETF now, or the level of the index |
 | `volatility` | Yearly volatility: `0.3` for 30% |
-| `dividends` | Optional, for a stock: a list of `{ exDate, amount }`, with the ex-dividend date (not the payment date) and the cash per share |
+| `dividends` | Optional, for a stock or ETF: a list of `{ exDate, amount }`, with the ex-dividend date (not the payment date) and the cash per share |
 | `dividendYield` | Optional, for an index: the average yearly dividend yield, `0.015` for 1.5% |
 
 **The market**
@@ -111,19 +112,19 @@ Each works by itself. If you do not know the volatility, find it with
   `new Date().toLocaleDateString("sv-SE", { timeZone: "America/New_York" })`.
   `new Date().toISOString()` gives the date in UTC, which in the evening in New York
   is already the next day.
-- **Without dividends filled in, none are assumed.** If the stock does pay one
+- **Without dividends filled in, none are assumed.** If the stock or ETF does pay one
   before the expiration, the price is off. Fill in `dividends` or
   `dividendYield`, not both.
 - **One list of dividends serves all expirations.** Those after the expiration, or
-  on or before the valuation date, are left out. Later ones that the company has
-  not announced yet are for you to estimate.
+  on or before the valuation date, are left out. Later ones that have not been
+  announced yet are for you to estimate.
 
 A mistake throws an error that says what is wrong and where. So does a field that
 is not in these tables, as it is usually misspelled or in the wrong place:
 
 ```text
 market.rate is 4, which means 400%. Write 4% as 0.04.
-option.dividends is not a known field. The fields of option are type, style, strike, expiration, payout, barrier.
+option.dividends is not a known field. The fields of option are type, style, strike, expirationDate, payout, barrier.
 ```
 
 **In TypeScript**, name the type of an option that you keep in a variable:
@@ -131,7 +132,7 @@ option.dividends is not a known field. The fields of option are type, style, str
 ```ts
 import { type Market, type Underlying, type VanillaOption, priceOption } from "option-pricer";
 
-const option: VanillaOption = { type: "put", style: "american", strike: 95, expiration: "2027-01-27" };
+const option: VanillaOption = { type: "put", style: "american", strike: 95, expirationDate: "2027-01-27" };
 const underlying: Underlying = { spot: 100, volatility: 0.3, dividends: [{ exDate: "2027-01-12", amount: 1 }] };
 const market: Market = { valuationDate: "2026-12-28", rate: 0.04 };
 
@@ -176,13 +177,13 @@ below 0 for those you sell. This is an iron condor:
 ```ts
 import { priceStrategy } from "option-pricer";
 
-const expiration = "2027-01-27";
+const expirationDate = "2027-01-27";
 const result = priceStrategy(
   [
-    { quantity: 1, type: "put", style: "american", strike: 90, expiration, volatility: 0.34 },
-    { quantity: -1, type: "put", style: "american", strike: 95, expiration, volatility: 0.32 },
-    { quantity: -1, type: "call", style: "american", strike: 105, expiration, volatility: 0.28 },
-    { quantity: 1, type: "call", style: "american", strike: 110, expiration, volatility: 0.27 },
+    { quantity: 1, type: "put", style: "american", strike: 90, expirationDate, volatility: 0.34 },
+    { quantity: -1, type: "put", style: "american", strike: 95, expirationDate, volatility: 0.32 },
+    { quantity: -1, type: "call", style: "american", strike: 105, expirationDate, volatility: 0.28 },
+    { quantity: 1, type: "call", style: "american", strike: 110, expirationDate, volatility: 0.27 },
   ],
   { spot: 100, dividends: [{ exDate: "2027-01-12", amount: 1 }] },
   { valuationDate: "2026-12-28", rate: 0.04 },
@@ -201,9 +202,36 @@ result.legs[1].price; // 1.821: the put with strike 95, by itself
   one you sold, it says whether its buyer does well to exercise.
 - **Volatility** can differ from leg to leg, as it does in practice. A leg without
   one takes the `volatility` of the underlying.
-- **Expirations** may differ too, but all legs are on the same stock or index.
-- **Shares cannot be a leg.** For a covered call, add the share yourself: `spot` to
-  the price and 1 to delta.
+- **Expirations** may differ too, but all legs are on the same stock, ETF or index.
+
+### Add shares
+
+A leg can also be the stock or ETF itself. Its `type` is `"underlying"`, and it has no
+other field than that and a `quantity`. This is a covered call, a share with a call sold
+on it:
+
+```ts
+import { priceStrategy } from "option-pricer";
+
+const result = priceStrategy(
+  [
+    { quantity: 1, type: "underlying" },
+    { quantity: -1, type: "call", style: "american", strike: 105, expirationDate: "2027-01-27" },
+  ],
+  { spot: 100, volatility: 0.28, dividends: [{ exDate: "2027-01-12", amount: 1 }] },
+  { valuationDate: "2026-12-28", rate: 0.04 },
+);
+
+result.price; // 98.793: the share at 100, less the call that you sold
+result.delta; // 0.737: it moves like that much of a share
+```
+
+- **One share goes with one option**, as all prices here are per share. For 100 shares and
+  one contract on 100 shares, fill in `100` and `-100`, not `100` and `-1`.
+- **A share is worth `spot`**, whatever you paid for it. Its delta is 1, and its other
+  Greeks are 0. Dividends that you have received are not counted.
+- **An index cannot be bought**, only an ETF that follows it. That has a price and options
+  of its own.
 
 ## Price a binary option
 
@@ -215,7 +243,7 @@ higher on the last day:
 import { priceOption } from "option-pricer";
 
 const result = priceOption(
-  { type: "call", style: "european", strike: 100, expiration: "2027-01-27", payout: 100 },
+  { type: "call", style: "european", strike: 100, expirationDate: "2027-01-27", payout: 100 },
   { spot: 100, volatility: 0.3 },
   { valuationDate: "2026-12-28", rate: 0.04 },
 );
@@ -251,11 +279,11 @@ the strike rises by 1:
 ```ts
 import { priceStrategy } from "option-pricer";
 
-const expiration = "2027-01-27";
+const expirationDate = "2027-01-27";
 const result = priceStrategy(
   [
-    { quantity: 100, type: "call", style: "european", strike: 99.5, expiration, volatility: 0.302 },
-    { quantity: -100, type: "call", style: "european", strike: 100.5, expiration, volatility: 0.298 },
+    { quantity: 100, type: "call", style: "european", strike: 99.5, expirationDate, volatility: 0.302 },
+    { quantity: -100, type: "call", style: "european", strike: 100.5, expirationDate, volatility: 0.298 },
   ],
   { spot: 100 },
   { valuationDate: "2026-12-28", rate: 0.04 },
@@ -278,7 +306,7 @@ const result = priceOption(
     type: "call",
     style: "european",
     strike: 100,
-    expiration: "2027-03-26",
+    expirationDate: "2027-03-26",
     barrier: { level: 120, type: "up-and-out", monitoring: "daily" },
   },
   { spot: 100, volatility: 0.3 },
@@ -330,7 +358,7 @@ the one at which the option is worth what the market pays for it, here 1.80:
 import { solveImpliedVolatility } from "option-pricer";
 
 const volatility = solveImpliedVolatility(
-  { type: "put", style: "american", strike: 95, expiration: "2027-01-27" },
+  { type: "put", style: "american", strike: 95, expirationDate: "2027-01-27" },
   { spot: 100, dividends: [{ exDate: "2027-01-12", amount: 1 }] },
   { valuationDate: "2026-12-28", rate: 0.04 },
   1.8,
@@ -357,7 +385,7 @@ count too. This call on an index ends in six hours:
 import { priceOption } from "option-pricer";
 
 const result = priceOption(
-  { type: "call", style: "european", strike: 6000, expiration: "2026-12-28 16:00" },
+  { type: "call", style: "european", strike: 6000, expirationDate: "2026-12-28 16:00" },
   { spot: 6000, volatility: 0.15 },
   { valuationDate: "2026-12-28 10:00", rate: 0.04 },
 );
@@ -396,7 +424,7 @@ would start from the beginning for each. This does the work they share once:
 import { createOptionPricer } from "option-pricer";
 
 const pricer = createOptionPricer(
-  { type: "put", style: "american", strike: 95, expiration: "2027-01-27" },
+  { type: "put", style: "american", strike: 95, expirationDate: "2027-01-27" },
   { volatility: 0.3, dividends: [{ exDate: "2027-01-12", amount: 1 }] },
   { valuationDate: "2026-12-28", rate: 0.04 },
 );
@@ -412,13 +440,13 @@ takes. This is the iron condor from above:
 ```ts
 import { createStrategyPricer } from "option-pricer";
 
-const expiration = "2027-01-27";
+const expirationDate = "2027-01-27";
 const pricer = createStrategyPricer(
   [
-    { quantity: 1, type: "put", style: "american", strike: 90, expiration, volatility: 0.34 },
-    { quantity: -1, type: "put", style: "american", strike: 95, expiration, volatility: 0.32 },
-    { quantity: -1, type: "call", style: "american", strike: 105, expiration, volatility: 0.28 },
-    { quantity: 1, type: "call", style: "american", strike: 110, expiration, volatility: 0.27 },
+    { quantity: 1, type: "put", style: "american", strike: 90, expirationDate, volatility: 0.34 },
+    { quantity: -1, type: "put", style: "american", strike: 95, expirationDate, volatility: 0.32 },
+    { quantity: -1, type: "call", style: "american", strike: 105, expirationDate, volatility: 0.28 },
+    { quantity: 1, type: "call", style: "american", strike: 110, expirationDate, volatility: 0.27 },
   ],
   { dividends: [{ exDate: "2027-01-12", amount: 1 }] },
   { valuationDate: "2026-12-28", rate: 0.04 },
@@ -506,12 +534,13 @@ no grid is needed.
 - `createOptionPricer` is compared with `priceOption`, for 140 options drawn at random
   and 28 chosen ones: the difference is below 0.0002. It is also checked against the
   answers with cash dividends, and every third American one from QuantLib.
-- `createStrategyPricer` is compared with `priceStrategy`, for seven strategies: the
+- `createStrategyPricer` is compared with `priceStrategy`, for ten strategies: the
   difference is below 0.00001.
 - The Greeks are compared with QuantLib's too, and with prices worked out again
   with one input moved.
 - Strategies are compared with the sums of QuantLib's prices, and with combinations
-  whose worth is known without a model, such as a box spread.
+  whose worth is known without a model, such as a box spread, or a share with a put
+  bought and a call sold.
 - Six examples from the textbooks of Hull and Haug give the printed answers. They
   were taken from the documentation of the npm package options-greeks, not from the
   books themselves.
@@ -542,8 +571,8 @@ npm run check
 | `src/implied-volatility.ts` | `solveImpliedVolatility` |
 | `src/pricer.ts` | `createOptionPricer` and `createStrategyPricer` |
 | `src/method.ts` | Checks what was filled in and picks the method |
-| `src/products` | What an option pays and when, without knowing how it is priced; strategies made of several options |
-| `src/underlying.ts` | The stock or index: spot price, volatility, dividends |
+| `src/products` | What an option pays and when, without knowing how it is priced; strategies made of options and shares |
+| `src/underlying.ts` | The stock, ETF or index: spot price, volatility, dividends |
 | `src/market.ts` | The valuation date and the interest rate |
 | `src/engines` | The pricing methods, one folder each, and the Greeks that a method does not give itself |
 | `src/dates.ts` | From calendar dates and times of day to time in years |

@@ -6,7 +6,15 @@ and behavior may still change: from 0.1 to 0.2 your code may have to change, fro
 
 ## Unreleased
 
-- `valuationDate` and `expiration` can have a time of day, as in `"2026-12-28 10:00"`, and
+- **Your code has to change:** the `expiration` of an option is now called
+  `expirationDate`, like `valuationDate` and `exDate`. Write the new name wherever you
+  fill in an option or a leg of a strategy; the date itself stays as it is. With the old
+  name you get an error that lists the new one.
+- `priceStrategy` and `createStrategyPricer` take shares too. The leg
+  `{ quantity: 1, type: "underlying" }` is one share of the stock or ETF, for covered
+  calls, protective puts and collars. In TypeScript, a `StrategyLeg` can now be such a
+  leg, so look at its `type` before you read its `strike` or `volatility`.
+- `valuationDate` and `expirationDate` can have a time of day, as in `"2026-12-28 10:00"`, and
   the hours and minutes then count. On its last day an option was worth only what
   exercising it pays; now it can be priced until the minute it ends. All five functions
   take such times. Dates without one give the same prices as before.

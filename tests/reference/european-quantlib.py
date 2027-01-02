@@ -47,7 +47,7 @@ def price(kind, strike, days, volatility, rate, dividend_yield):
     return {
         "type": kind,
         "strike": strike,
-        "expiration": expiration.isoformat(),
+        "expirationDate": expiration.isoformat(),
         "volatility": volatility,
         "rate": rate,
         "dividendYield": dividend_yield,

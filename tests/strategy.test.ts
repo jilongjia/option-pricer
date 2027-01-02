@@ -14,7 +14,12 @@ import european from "./reference/european-quantlib.json" with { type: "json" };
 const market: Market = { valuationDate: "2026-12-28", rate: 0.04 };
 const share = { spot: 100 };
 const volatile = { ...share, volatility: 0.3 };
-const put: VanillaOption = { type: "put", style: "european", strike: 95, expiration: "2027-01-27" };
+const put: VanillaOption = {
+  type: "put",
+  style: "european",
+  strike: 95,
+  expirationDate: "2027-01-27",
+};
 const call: VanillaOption = { ...put, type: "call" };
 
 const greeks = ["delta", "gamma", "theta", "vega", "rho"] as const;
@@ -26,17 +31,17 @@ describe("QuantLib's prices of the legs, added up", () => {
     ["American", "american", american, 3],
   ] as const)("%s", (_name, style, reference, digits) => {
     const wanted = [
-      { type: "put", strike: 90, expiration: "2027-06-28", volatility: 0.3, quantity: 1 },
-      { type: "put", strike: 100, expiration: "2027-06-28", volatility: 0.1, quantity: -2 },
-      { type: "call", strike: 110, expiration: "2027-12-28", volatility: 0.3, quantity: -1 },
-      { type: "call", strike: 160, expiration: "2029-12-27", volatility: 0.8, quantity: 3 },
+      { type: "put", strike: 90, expirationDate: "2027-06-28", volatility: 0.3, quantity: 1 },
+      { type: "put", strike: 100, expirationDate: "2027-06-28", volatility: 0.1, quantity: -2 },
+      { type: "call", strike: 110, expirationDate: "2027-12-28", volatility: 0.3, quantity: -1 },
+      { type: "call", strike: 160, expirationDate: "2029-12-27", volatility: 0.8, quantity: 3 },
     ] as const;
     const answers = wanted.map((leg) => {
       const found = reference.cases.filter(
         (one) =>
           one.type === leg.type &&
           one.strike === leg.strike &&
-          one.expiration === leg.expiration &&
+          one.expirationDate === leg.expirationDate &&
           one.volatility === leg.volatility &&
           one.rate === 0.05 &&
           one.dividendYield === 0.015,
@@ -172,15 +177,109 @@ describe("the legs", () => {
   });
 });
 
+describe("shares of the underlying", () => {
+  const nothing = { gamma: 0, theta: 0, vega: 0, rho: 0 };
+
+  test.each([
+    ["one", 1, 100],
+    ["a hundred", 100, 10000],
+    ["half a share, sold", -0.5, -50],
+  ])("%s: the spot price, and a delta of 1 for each", (_name, quantity, price) => {
+    // There is no option, so the volatility is not missed.
+    expect(priceStrategy([{ quantity, type: "underlying" }], share, market)).toEqual({
+      price,
+      delta: quantity,
+      ...nothing,
+      legs: [{ price: 100, delta: 1, ...nothing, exerciseNow: false }],
+    });
+  });
+
+  test("with a put bought and a call sold they are the strike, whatever happens", () => {
+    const discount = Math.exp((-0.04 * 30) / 365);
+    const result = priceStrategy(
+      [
+        { quantity: 1, type: "underlying" },
+        { ...put, quantity: 1 },
+        { ...call, quantity: -1 },
+      ],
+      volatile,
+      market,
+    );
+    expect(result.price).toBeCloseTo(95 * discount, 12);
+    for (const name of ["delta", "gamma", "vega"] as const)
+      expect(result[name], name).toBeCloseTo(0, 12);
+    expect(result.theta).toBeCloseTo((0.04 * 95 * discount) / 365, 12);
+    expect(result.rho).toBeCloseTo((-30 / 365) * 95 * discount * 0.01, 12);
+  });
+
+  test("the same with a dividend until then: they are less by what it is worth", () => {
+    const paying = { ...volatile, dividends: [{ exDate: "2027-01-12", amount: 1 }] };
+    const { price } = priceStrategy(
+      [
+        { quantity: 1, type: "underlying" },
+        { ...put, quantity: 1 },
+        { ...call, quantity: -1 },
+      ],
+      paying,
+      market,
+    );
+    // The share brings the strike at the end and the dividend on the way.
+    const worth = 95 * Math.exp((-0.04 * 30) / 365) + Math.exp((-0.04 * 15) / 365);
+    expect(price).toBeCloseTo(worth, 5);
+  });
+
+  test.each([
+    [0.01, 0.01],
+    [90, 90],
+    [105, 105],
+    [130, 105],
+  ])("a covered call with the share at %d on the last day is worth %d", (spot, worth) => {
+    const legs: StrategyLeg[] = [
+      { quantity: 1, type: "underlying" },
+      { ...call, style: "american", strike: 105, quantity: -1 },
+    ];
+    const last = { ...market, valuationDate: "2027-01-27" };
+    expect(priceStrategy(legs, { ...volatile, spot }, last).price).toBe(worth);
+  });
+
+  test("the options next to them are priced as without them", () => {
+    const options: StrategyLeg[] = [
+      { ...call, style: "american", strike: 105, quantity: -1 },
+      { ...put, style: "american", quantity: 1, volatility: 0.35 },
+    ];
+    const paying = { ...volatile, dividends: [{ exDate: "2027-01-12", amount: 1 }] };
+    const without = priceStrategy(options, paying, market);
+    const result = priceStrategy(
+      [options[0]!, { quantity: 1, type: "underlying" }, options[1]!],
+      paying,
+      market,
+    );
+    expect(result.price).toBeCloseTo(100 + without.price, 12);
+    expect(result.delta).toBeCloseTo(1 + without.delta, 12);
+    for (const name of ["gamma", "theta", "vega", "rho"] as const)
+      expect(result[name], name).toBe(without[name]);
+    expect([result.legs[0], result.legs[2]]).toEqual(without.legs);
+  });
+
+  test("the other inputs are looked at without an option too", () => {
+    const shares: StrategyLeg[] = [{ quantity: 1, type: "underlying" }];
+    const given = (underlying: object, on: object) => () =>
+      priceStrategy(shares, { ...share, ...underlying }, { ...market, ...on });
+    expect(given({ spot: undefined }, {})).toThrow("underlying.spot is missing.");
+    expect(given({ dividend: 1 }, {})).toThrow("underlying.dividend is not a known field.");
+    expect(given({}, { rate: 4 })).toThrow("market.rate is 4, which means 400%.");
+  });
+});
+
 test("the Greeks of a calendar spread say what its price does", () => {
-  const legs: StrategyLeg[] = [
+  const legs = [
     { ...call, strike: 100, quantity: -1, volatility: 0.35 },
-    { ...call, strike: 100, expiration: "2027-03-19", quantity: 1, volatility: 0.3 },
+    { ...call, strike: 100, expirationDate: "2027-03-19", quantity: 1, volatility: 0.3 },
   ];
   const result = priceStrategy(legs, share, market);
   const price = (change: Partial<Market & typeof share>, more = 0) =>
     priceStrategy(
-      legs.map((leg) => ({ ...leg, volatility: leg.volatility! + more })),
+      legs.map((leg) => ({ ...leg, volatility: leg.volatility + more })),
       ...apart({ ...share, ...market, ...change }),
     ).price;
   expect((price({ spot: 100.01 }) - price({ spot: 99.99 })) / 0.02).toBeCloseTo(result.delta, 6);
@@ -207,27 +306,44 @@ describe("mistakes name the leg", () => {
     [{ quantity: "2" }, 'legs[1].quantity must be a number, but is "2".'],
     [
       { quantity: 0 },
-      "legs[1].quantity must not be 0. It is above 0 for options bought and below 0 for options sold.",
+      "legs[1].quantity must not be 0. It is above 0 for what is bought and below 0 for what is sold.",
     ],
-    [{ type: "stock" }, 'legs[1].type must be "call" or "put", but is "stock".'],
+    [{ type: "stock" }, 'legs[1].type must be "call", "put" or "underlying", but is "stock".'],
     [{ style: undefined }, "legs[1].style is missing."],
     [{ strike: -5 }, "legs[1].strike must be above 0, but is -5."],
     [
-      { expiration: "2027-02-30" },
-      'legs[1].expiration must be a date written as "YYYY-MM-DD", or a date and a 24-hour time written as "YYYY-MM-DD HH:MM", but is "2027-02-30".',
+      { expirationDate: "2027-02-30" },
+      'legs[1].expirationDate must be a date written as "YYYY-MM-DD", or a date and a 24-hour time written as "YYYY-MM-DD HH:MM", but is "2027-02-30".',
     ],
     [
-      { expiration: "2026-12-27" },
-      "legs[1].expiration (2026-12-27) is before market.valuationDate (2026-12-28).",
+      { expirationDate: "2026-12-27" },
+      "legs[1].expirationDate (2026-12-27) is before market.valuationDate (2026-12-28).",
     ],
     [{ volatility: 30 }, "legs[1].volatility is 30, which means 3000%. Write 30% as 0.3."],
     [{ volatility: -1 }, "legs[1].volatility must not be below 0, but is -1."],
     [
       { volatilty: 0.5 },
-      "legs[1].volatilty is not a known field. The fields of legs[1] are type, style, strike, expiration, payout, barrier, quantity, volatility.",
+      "legs[1].volatilty is not a known field. The fields of legs[1] are type, style, strike, expirationDate, payout, barrier, quantity, volatility.",
     ],
   ])("$1", (wrong, expected) => {
     expect(message(wrong)).toBe(expected);
+  });
+
+  const ofShares = "The fields of legs[1] are type, quantity.";
+  test.each([
+    [{ quantity: undefined }, "legs[1].quantity is missing."],
+    [
+      { quantity: 0 },
+      "legs[1].quantity must not be 0. It is above 0 for what is bought and below 0 for what is sold.",
+    ],
+    [{ strike: 95 }, `legs[1].strike is not a known field. ${ofShares}`],
+    [{ volatility: 0.3 }, `legs[1].volatility is not a known field. ${ofShares}`],
+    [{ price: 98 }, `legs[1].price is not a known field. ${ofShares}`],
+  ])("shares: $1", (wrong, expected) => {
+    const shares = { quantity: 1, type: "underlying", ...wrong } as StrategyLeg;
+    expect(() => priceStrategy([leg, shares], volatile, market)).toThrow(
+      expect.objectContaining({ message: expected }),
+    );
   });
 
   test("the underlying's mistakes are the underlying's", () => {
@@ -236,7 +352,7 @@ describe("mistakes name the leg", () => {
       "underlying.volatility is 30, which means 3000%. Write 30% as 0.3.",
     );
     expect(message({}, { ...volatile, dividends: [{ exDate: "2027-01-12", amount: 101 }] })).toBe(
-      "underlying.dividends until legs[0].expiration add up to more than underlying.spot (100). They are cash per share.",
+      "underlying.dividends until legs[0].expirationDate add up to more than underlying.spot (100). They are cash per share.",
     );
   });
 
@@ -248,10 +364,10 @@ describe("mistakes name the leg", () => {
 
   test("no legs", () => {
     expect(() => priceStrategy([], volatile, market)).toThrow(
-      "legs must be a list of at least one option with its quantity.",
+      "legs must be a list of at least one leg with its quantity.",
     );
     expect(() => priceStrategy(leg as never, volatile, market)).toThrow(
-      "legs must be a list of at least one option with its quantity.",
+      "legs must be a list of at least one leg with its quantity.",
     );
     expect(() => priceStrategy(undefined as never, volatile, market)).toThrow("legs is missing.");
     expect(() => priceStrategy([undefined] as never, volatile, market)).toThrow(

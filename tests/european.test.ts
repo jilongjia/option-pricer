@@ -5,7 +5,12 @@ import { type Inputs, apart } from "./helpers.js";
 import books from "./reference/european-books.json" with { type: "json" };
 import quantlib from "./reference/european-quantlib.json" with { type: "json" };
 
-const put: VanillaOption = { type: "put", style: "european", strike: 95, expiration: "2027-01-27" };
+const put: VanillaOption = {
+  type: "put",
+  style: "european",
+  strike: 95,
+  expirationDate: "2027-01-27",
+};
 const call: VanillaOption = { ...put, type: "call" };
 const base: Inputs = { valuationDate: "2026-12-28", spot: 100, rate: 0.04, volatility: 0.3 };
 const index: Inputs = { ...base, dividendYield: 0.015 };
@@ -24,7 +29,7 @@ describe("answers from elsewhere", () => {
     for (const {
       type,
       strike,
-      expiration,
+      expirationDate,
       volatility,
       rate,
       dividendYield,
@@ -34,7 +39,7 @@ describe("answers from elsewhere", () => {
         type: type as "call" | "put",
         style: "european",
         strike,
-        expiration,
+        expirationDate,
       } as const;
       const result = priceOption(
         option,
@@ -141,12 +146,12 @@ describe("limits", () => {
     for (const type of ["call", "put"] as const) {
       for (const strike of [0.01, 1, 50, 99, 101, 200, 1e4, 1e6]) {
         for (const volatility of [1e-9, 0.001, 0.05, 1, 10]) {
-          for (const expiration of ["2026-12-29", "2027-12-28", "2066-12-28"]) {
+          for (const expirationDate of ["2026-12-29", "2027-12-28", "2066-12-28"]) {
             const result = priceOption(
-              { type, style: "european", strike, expiration },
+              { type, style: "european", strike, expirationDate },
               ...apart({ ...index, volatility }),
             );
-            const label = JSON.stringify({ type, strike, volatility, expiration });
+            const label = JSON.stringify({ type, strike, volatility, expirationDate });
             for (const [name, value] of Object.entries(result)) {
               if (typeof value === "number")
                 expect(Number.isFinite(value), `${name} of ${label}`).toBe(true);

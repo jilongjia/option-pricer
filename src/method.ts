@@ -58,7 +58,7 @@ export function methodFor(
   );
   if (worthToday >= spot) {
     throw new RangeError(
-      `underlying.dividends until ${name}.expiration add up to more than underlying.spot (${spot}). They are cash per share.`,
+      `underlying.dividends until ${name}.expirationDate add up to more than underlying.spot (${spot}). They are cash per share.`,
     );
   }
 
@@ -250,13 +250,13 @@ function lifeOf(
   name: string,
 ): [valuation: number, expiration: number] {
   const valuation = momentOf("market.valuationDate", market.valuationDate);
-  const expiration = momentOf(`${name}.expiration`, option.expiration);
+  const expiration = momentOf(`${name}.expirationDate`, option.expirationDate);
   const from = `market.valuationDate (${market.valuationDate})`;
-  const until = `${name}.expiration (${option.expiration})`;
+  const until = `${name}.expirationDate (${option.expirationDate})`;
   if (valuation.hasTime !== expiration.hasTime) {
     throw new TypeError(
       valuation.hasTime
-        ? `${from} has a time, but ${until} has none. Add the time at which the option ends, such as "${option.expiration} 16:00", or leave both without one.`
+        ? `${from} has a time, but ${until} has none. Add the time at which the option ends, such as "${option.expirationDate} 16:00", or leave both without one.`
         : `${until} has a time, but ${from} has none. Add the time to value the option at, such as "${market.valuationDate} 10:00", or leave both without one.`,
     );
   }

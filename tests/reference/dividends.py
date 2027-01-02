@@ -262,7 +262,7 @@ def case(market, strike, kind, style):
         "type": kind,
         "style": style,
         "strike": strike,
-        "expiration": date(days),
+        "expirationDate": date(days),
         "rate": rate,
         "volatility": volatility,
         "dividends": [{"exDate": date(day), "amount": cash} for day, cash in dividends],

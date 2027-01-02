@@ -14,7 +14,7 @@ import { createOptionPricer } from "../dist/index.js";
 const STRIKE = 100;
 /** The share price at which the two values are written out. */
 const MARKED = 70;
-const put = { type: "put", strike: STRIKE, expiration: "2027-12-28" };
+const put = { type: "put", strike: STRIKE, expirationDate: "2027-12-28" };
 const underlying = { volatility: 0.2 };
 const market = { valuationDate: "2026-12-28", rate: 0.04 };
 

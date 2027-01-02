@@ -4,7 +4,12 @@ import { methodFor } from "../src/method.js";
 import { type Inputs, SLOW, apart } from "./helpers.js";
 import reference from "./reference/dividends.json" with { type: "json" };
 
-const put: VanillaOption = { type: "put", style: "american", strike: 95, expiration: "2027-01-27" };
+const put: VanillaOption = {
+  type: "put",
+  style: "american",
+  strike: 95,
+  expirationDate: "2027-01-27",
+};
 const call: VanillaOption = { ...put, type: "call" };
 const base: Inputs = { valuationDate: "2026-12-28", spot: 100, rate: 0.04, volatility: 0.3 };
 const dividend = { exDate: "2027-01-12", amount: 1 };
@@ -14,12 +19,12 @@ const european = (option: VanillaOption): VanillaOption => ({ ...option, style: 
 
 test("112 options with one or two dividends, priced without a grid or by QuantLib", SLOW, () => {
   expect(reference.cases).toHaveLength(112);
-  for (const { method, type, style, strike, expiration, price, ...rest } of reference.cases) {
+  for (const { method, type, style, strike, expirationDate, price, ...rest } of reference.cases) {
     const option = {
       type: type as "call" | "put",
       style: style as "american" | "european",
       strike,
-      expiration,
+      expirationDate,
     };
     const inputs = { valuationDate: reference.valuationDate, spot: reference.spot, ...rest };
     const error = Math.abs(methodFor(option, ...apart(inputs)).priceAt(rest.volatility) - price);
@@ -53,7 +58,7 @@ describe("the ex-dividend date", () => {
   test("on the expiration date, an American call is worth about one that ends the day before", () => {
     const { price } = priceOption(call, ...apart(large("2027-01-27")));
     expect(price).toBeGreaterThan(
-      priceOption({ ...call, expiration: "2027-01-26" }, ...apart(base)).price - 0.0001,
+      priceOption({ ...call, expirationDate: "2027-01-26" }, ...apart(base)).price - 0.0001,
     );
     expect(price).toBeLessThan(priceOption(call, ...apart(base)).price);
   });
@@ -121,7 +126,7 @@ test("dividends that take away nearly the whole price", () => {
     { exDate: "2026-12-29", amount: 90 },
     { exDate: "2026-12-30", amount: 9 },
   ];
-  const option: VanillaOption = { ...put, strike: 100, expiration: "2027-01-04" };
+  const option: VanillaOption = { ...put, strike: 100, expirationDate: "2027-01-04" };
   const { price, delta } = priceOption(
     option,
     ...apart({ ...base, rate: 0, volatility: 0.01, dividends }),
@@ -147,7 +152,7 @@ test("the Greeks say what the price does", () => {
 });
 
 test("the price runs smoothly over volatility, also where exercising before a dividend starts to pay", () => {
-  const option: VanillaOption = { ...call, strike: 80, expiration: "2029-12-27" };
+  const option: VanillaOption = { ...call, strike: 80, expirationDate: "2029-12-27" };
   const { priceAt } = methodFor(
     option,
     ...apart({ ...base, dividends: [{ exDate: "2028-02-01", amount: 25 }] }),

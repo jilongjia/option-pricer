@@ -17,14 +17,14 @@ export type OptionStyle = "american" | "european";
 /** A plain call or put on one share. */
 export interface VanillaOption {
   readonly type: OptionType;
-  /** Options on single US stocks are American; many on indices are European. */
+  /** Options on US stocks and ETFs are American; many on indices are European. */
   readonly style: OptionStyle;
   readonly strike: number;
   /**
    * The last day of the option, as "YYYY-MM-DD". If `valuationDate` has a time,
    * this needs one too: when the option ends, such as "2027-01-27 16:00".
    */
-  readonly expiration: string;
+  readonly expirationDate: string;
 }
 
 /**
@@ -41,7 +41,7 @@ export interface BinaryOption {
    * The last day of the option, as "YYYY-MM-DD". If `valuationDate` has a time,
    * this needs one too: when the option ends, such as "2027-01-27 16:00".
    */
-  readonly expiration: string;
+  readonly expirationDate: string;
   /** What it pays if it does. The price is in the same unit: per contract, if this is. */
   readonly payout: number;
 }
@@ -59,7 +59,7 @@ export interface BarrierOption {
    * The last day of the option, as "YYYY-MM-DD". If `valuationDate` has a time,
    * this needs one too: when the option ends, such as "2027-01-27 16:00".
    */
-  readonly expiration: string;
+  readonly expirationDate: string;
   /** Where the barrier is, what hitting it does, and when the share price is looked at. */
   readonly barrier: Barrier;
 }
@@ -75,7 +75,7 @@ export const OPTION_FIELDS: Fields<VanillaOption & BinaryOption & BarrierOption>
   type: true,
   style: true,
   strike: true,
-  expiration: true,
+  expirationDate: true,
   payout: true,
   barrier: true,
 };
@@ -98,7 +98,7 @@ export function checkOption(
   checkOneOf(`${name}.type`, option.type, ["call", "put"]);
   checkOneOf(`${name}.style`, option.style, ["american", "european"]);
   checkPositive(`${name}.strike`, option.strike);
-  momentOf(`${name}.expiration`, option.expiration);
+  momentOf(`${name}.expirationDate`, option.expirationDate);
   if (isBinary(option)) {
     checkNotNull(`${name}.payout`, option.payout);
     checkPositive(`${name}.payout`, option.payout);

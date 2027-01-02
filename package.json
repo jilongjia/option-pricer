@@ -1,7 +1,7 @@
 {
   "name": "option-pricer",
   "version": "0.3.0",
-  "description": "Option pricing in TypeScript for stocks and stock indices: American, European, binary and barrier options, dated cash dividends, Greeks, strategies and implied volatility, with Black-Scholes and finite differences.",
+  "description": "Option pricing in TypeScript for stocks, ETFs and stock indices: American, European, binary and barrier options, dated cash dividends, Greeks, strategies and implied volatility, with Black-Scholes and finite differences.",
   "keywords": [
     "options",
     "option-pricing",

@@ -1,5 +1,5 @@
 import { DAYS_PER_YEAR } from "./dates.js";
-import type { Market } from "./market.js";
+import { type Market, checkMarket } from "./market.js";
 import { type Method, legVolatility, methodFor } from "./method.js";
 import {
   type BarrierOption,
@@ -11,6 +11,8 @@ import {
 import {
   type Underlying,
   type UnderlyingWithoutVolatility,
+  checkSpot,
+  checkUnderlying,
   checkVolatility,
 } from "./underlying.js";
 
@@ -61,14 +63,16 @@ export function priceOption(
 export interface StrategyResult extends Omit<OptionResult, "exerciseNow"> {
   /**
    * Each leg by itself, in the order given, as `priceOption` gives it: for the
-   * buyer of one option, whatever the quantity is.
+   * buyer of one option, whatever the quantity is. A share has the spot price, a
+   * delta of 1, and 0 and `false` for all else.
    */
   readonly legs: readonly OptionResult[];
 }
 
 /**
- * The price and Greeks of several options held together. Each leg is priced by
- * itself, with its own volatility if it has one, and exercised by itself.
+ * The price and Greeks of several options held together, with shares of the
+ * underlying if there are any. Each option is priced by itself, with its own
+ * volatility if it has one, and exercised by itself.
  */
 export function priceStrategy(
   legs: readonly StrategyLeg[],
@@ -76,7 +80,12 @@ export function priceStrategy(
   market: Market,
 ): StrategyResult {
   checkStrategy(legs);
-  const results = legs.map(({ quantity, volatility, ...option }, index) => {
+  checkUnderlying(underlying);
+  checkMarket(market);
+  checkSpot(underlying.spot);
+  const results = legs.map((leg, index) => {
+    if (leg.type === "underlying") return oneShare(underlying.spot);
+    const { quantity, volatility, ...option } = leg;
     const name = `legs[${index}]`;
     const method = methodFor(option, underlying, market, name);
     return resultAt(method, legVolatility(volatility, underlying, name));
@@ -93,6 +102,11 @@ export function priceStrategy(
     rho: total("rho"),
     legs: results,
   };
+}
+
+/** One share of the underlying. Only the spot price moves what it is worth. */
+function oneShare(spot: number): OptionResult {
+  return { price: spot, delta: 1, gamma: 0, theta: 0, vega: 0, rho: 0, exerciseNow: false };
 }
 
 /** The method's answer in the units that users see. */

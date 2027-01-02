@@ -18,7 +18,7 @@ const plain: VanillaOption = {
   type: "call",
   style: "european",
   strike: 100,
-  expiration: "2027-03-28",
+  expirationDate: "2027-03-28",
 };
 const base: Inputs = { valuationDate: "2026-12-28", spot: 100, rate: 0.04, volatility: 0.3 };
 // A Tuesday and a Saturday.
@@ -48,12 +48,12 @@ describe("answers from elsewhere", () => {
 
   /** How far off the price for one of them is, with `priceOption` and with `createOptionPricer`. */
   function errors(one: (typeof reference)["quantlib" | "dividends" | "daily"][0]) {
-    const { type, strike, expiration, barrier, price, ...inputs } = one;
+    const { type, strike, expirationDate, barrier, price, ...inputs } = one;
     const option = withBarrier(barrier as Barrier, {
       ...plain,
       type: type as "call" | "put",
       strike,
-      expiration,
+      expirationDate,
     });
     const [underlying, market] = apart({ valuationDate, ...inputs });
     // Without the Greeks, which take most of the time.
@@ -201,12 +201,12 @@ describe("once the barrier is hit", () => {
 describe("which closes count", () => {
   // If only the last day does, the option is put together from a plain and a
   // binary one: what it pays ends where the barrier is.
-  const pieces = (expiration: string, inputs: Inputs) =>
+  const pieces = (expirationDate: string, inputs: Inputs) =>
     priceStrategy(
       [
-        { ...plain, expiration, quantity: 1 },
-        { ...plain, expiration, strike: 102, quantity: -1 },
-        { ...plain, style: "european", expiration, strike: 102, payout: 2, quantity: -1 },
+        { ...plain, expirationDate, quantity: 1 },
+        { ...plain, expirationDate, strike: 102, quantity: -1 },
+        { ...plain, style: "european", expirationDate, strike: 102, payout: 2, quantity: -1 },
       ],
       ...apart(inputs),
     );
@@ -218,14 +218,14 @@ describe("which closes count", () => {
     ["a Monday, from Friday", "2027-01-08", "2027-01-11", true],
     ["a Wednesday, from Monday", "2026-12-28", "2026-12-30", false],
     ["a Tuesday, from Friday", "2027-01-08", "2027-01-12", false],
-  ])("until %s", (_name, valuationDate, expiration, onlyLast) => {
+  ])("until %s", (_name, valuationDate, expirationDate, onlyLast) => {
     const inputs = { ...base, valuationDate };
     const option = withBarrier(
       { level: 102, type: "up-and-out", monitoring: "daily" },
-      { ...plain, expiration },
+      { ...plain, expirationDate },
     );
     const result = priceOption(option, ...apart(inputs));
-    const whole = pieces(expiration, inputs);
+    const whole = pieces(expirationDate, inputs);
     if (!onlyLast) {
       expect(result.price).toBeLessThan(whole.price - 0.001);
       return;
@@ -239,11 +239,11 @@ describe("which closes count", () => {
   });
 
   test("the price after the dividend counts on an ex-dividend date", () => {
-    const expiration = "2026-12-29";
+    const expirationDate = "2026-12-29";
     const option = withBarrier({ level: 102, type: "up-and-out", monitoring: "daily" });
-    const dividends = [{ exDate: expiration, amount: 1 }];
-    const result = priceOption({ ...option, expiration }, ...apart({ ...base, dividends }));
-    expect(result.price).toBeCloseTo(pieces(expiration, { ...base, dividends }).price, 6);
+    const dividends = [{ exDate: expirationDate, amount: 1 }];
+    const result = priceOption({ ...option, expirationDate }, ...apart({ ...base, dividends }));
+    expect(result.price).toBeCloseTo(pieces(expirationDate, { ...base, dividends }).price, 6);
   });
 });
 
@@ -296,7 +296,7 @@ describe("the Greeks say what the price does", () => {
 
 describe("limits", () => {
   test("on the expiration date it is what it pays", () => {
-    const today = { ...base, valuationDate: plain.expiration, spot: 110 };
+    const today = { ...base, valuationDate: plain.expirationDate, spot: 110 };
     for (const monitoring of monitorings) {
       const price = (type: BarrierType, level: number) =>
         priceOption(withBarrier({ level, type, monitoring, rebate: 2 }), ...apart(today));
@@ -355,13 +355,13 @@ describe("limits", () => {
     for (const type of kinds) {
       for (const monitoring of monitorings) {
         for (const volatility of [1e-9, 0.001, 0.05, 1, 10]) {
-          for (const expiration of ["2026-12-29", "2027-06-28"]) {
+          for (const expirationDate of ["2026-12-29", "2027-06-28"]) {
             for (const inputs of [base, stock]) {
               for (const level of type.startsWith("up") ? [100.01, 150, 1e6] : [99.99, 50, 1e-3]) {
                 const barrier = { level, type, monitoring, rebate: 1 };
-                const option = withBarrier(barrier, { ...plain, type: "put", expiration });
+                const option = withBarrier(barrier, { ...plain, type: "put", expirationDate });
                 const result = priceOption(option, ...apart({ ...inputs, volatility }));
-                const label = JSON.stringify({ barrier, volatility, expiration });
+                const label = JSON.stringify({ barrier, volatility, expirationDate });
                 for (const name of numbers) {
                   expect(Number.isFinite(result[name]), `${name} of ${label}`).toBe(true);
                 }

@@ -6,8 +6,8 @@ export interface Market {
   /**
    * The day to value the option on, as "YYYY-MM-DD". For the last days of an
    * option it can have a time too, as "YYYY-MM-DD HH:MM", with 24 hours to a day
-   * and on the clock where the option is traded. The expiration then needs one as
-   * well. Seconds may follow.
+   * and on the clock where the option is traded. `expirationDate` then needs one
+   * as well. Seconds may follow.
    */
   readonly valuationDate: string;
   /** Yearly risk-free rate, continuously compounded, as a decimal: 0.04 is 4%. */

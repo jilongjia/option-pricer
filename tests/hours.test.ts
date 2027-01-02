@@ -22,26 +22,29 @@ const call: VanillaOption = {
   type: "call",
   style: "european",
   strike: 100,
-  expiration: "2026-12-28 16:00",
+  expirationDate: "2026-12-28 16:00",
 };
 const stock: Underlying = { spot: 100, volatility: 0.3 };
 const at = (valuationDate: string, rate = 0.04) => ({ valuationDate, rate });
 
 /** One of each kind, by the formula, on the grid and by integration. */
-const KINDS: [name: string, option: (expiration: string) => AnyOption][] = [
-  ["a European call", (expiration) => ({ ...call, expiration })],
-  ["an American put", (expiration) => ({ ...call, type: "put", style: "american", expiration })],
+const KINDS: [name: string, option: (expirationDate: string) => AnyOption][] = [
+  ["a European call", (expirationDate) => ({ ...call, expirationDate })],
+  [
+    "an American put",
+    (expirationDate) => ({ ...call, type: "put", style: "american", expirationDate }),
+  ],
   [
     "a binary put",
-    (expiration) => ({ ...call, type: "put", style: "european", payout: 10, expiration }),
+    (expirationDate) => ({ ...call, type: "put", style: "european", payout: 10, expirationDate }),
   ],
   ...(["continuous", "daily"] as const).map(
-    (monitoring): [string, (expiration: string) => AnyOption] => [
+    (monitoring): [string, (expirationDate: string) => AnyOption] => [
       `a barrier, ${monitoring}`,
-      (expiration) => ({
+      (expirationDate) => ({
         ...call,
         style: "european",
-        expiration,
+        expirationDate,
         barrier: { level: 101, type: "up-and-out", monitoring, rebate: 1 },
       }),
     ],
@@ -51,8 +54,14 @@ const KINDS: [name: string, option: (expiration: string) => AnyOption][] = [
 test("254 options, by QuantLib with the time changed to a year and by second methods", SLOW, () => {
   expect(reference.cases).toHaveLength(254);
   for (const { method, price, ...given } of reference.cases) {
-    const { type, style, strike, expiration, barrier, ...rest } = given;
-    const option = { type, style, strike, expiration, ...(barrier && { barrier }) } as AnyOption;
+    const { type, style, strike, expirationDate, barrier, ...rest } = given;
+    const option = {
+      type,
+      style,
+      strike,
+      expirationDate,
+      ...(barrier && { barrier }),
+    } as AnyOption;
     const inputs = { valuationDate: reference.valuationDate, spot: reference.spot, ...rest };
     const error = Math.abs(methodFor(option, ...apart(inputs)).priceAt(rest.volatility) - price);
     expect(error, JSON.stringify({ method, ...given })).toBeLessThan(0.00005);
@@ -111,7 +120,7 @@ describe("dividends", () => {
     ...call,
     style: "american",
     strike: 80,
-    expiration: "2027-01-15 16:00",
+    expirationDate: "2027-01-15 16:00",
   };
   const paying = { ...stock, dividends: [{ exDate, amount: 2 }] };
 
@@ -138,7 +147,7 @@ test("today's close counts for a barrier as long as it is ahead", () => {
     priceOption(
       {
         ...call,
-        expiration: "2026-12-29 16:00",
+        expirationDate: "2026-12-29 16:00",
         barrier: { level: 101, type, monitoring: "daily" },
       } as BarrierOption,
       stock,
@@ -155,10 +164,14 @@ describe("every function takes them", () => {
   const paying = { ...stock, dividends: [{ exDate: "2026-12-30", amount: 0.5 }] };
 
   test.each(KINDS)("createOptionPricer, for %s", (_name, option) => {
-    for (const expiration of ["2026-12-28 16:00", "2026-12-31 16:00"]) {
-      const pricer = createOptionPricer(option(expiration), paying, at("2026-12-28 10:00"));
+    for (const expirationDate of ["2026-12-28 16:00", "2026-12-31 16:00"]) {
+      const pricer = createOptionPricer(option(expirationDate), paying, at("2026-12-28 10:00"));
       for (const spot of [95, 99.5, 100, 100.9, 104]) {
-        const one = priceOption(option(expiration), { ...paying, spot }, at("2026-12-28 10:00"));
+        const one = priceOption(
+          option(expirationDate),
+          { ...paying, spot },
+          at("2026-12-28 10:00"),
+        );
         expect(Math.abs(pricer.priceAt(spot) - one.price)).toBeLessThan(0.0002);
       }
     }
@@ -167,7 +180,7 @@ describe("every function takes them", () => {
   test("the two for strategies, with legs that end at different times", () => {
     const legs = [
       { ...call, quantity: -1 },
-      { ...call, quantity: 1, expiration: "2026-12-31 16:00" },
+      { ...call, quantity: 1, expirationDate: "2026-12-31 16:00" },
     ];
     const market = at("2026-12-28 10:00");
     const result = priceStrategy(legs, stock, market);

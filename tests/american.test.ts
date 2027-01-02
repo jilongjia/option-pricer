@@ -8,7 +8,7 @@ const put: VanillaOption = {
   type: "put",
   style: "american",
   strike: 100,
-  expiration: "2027-12-28",
+  expirationDate: "2027-12-28",
 };
 const call: VanillaOption = { ...put, type: "call" };
 const base: Inputs = { valuationDate: "2026-12-28", spot: 100, rate: 0.05, volatility: 0.3 };
@@ -17,12 +17,12 @@ const european = (option: VanillaOption): VanillaOption => ({ ...option, style: 
 
 describe("QuantLib, 375 options", () => {
   const cases = quantlib.cases.map(
-    ({ type, strike, expiration, volatility, rate, dividendYield, ...answer }) => {
+    ({ type, strike, expirationDate, volatility, rate, dividendYield, ...answer }) => {
       const option = {
         type: type as "call" | "put",
         style: "american",
         strike,
-        expiration,
+        expirationDate,
       } as const;
       const inputs = {
         valuationDate: quantlib.valuationDate,
@@ -168,7 +168,7 @@ describe("exercising now", () => {
   });
 
   test("on the expiration date it is all that is left, if it pays", () => {
-    const today = { ...base, valuationDate: put.expiration, spot: 90 };
+    const today = { ...base, valuationDate: put.expirationDate, spot: 90 };
     expect(priceOption(put, ...apart(today))).toMatchObject({ price: 10, exerciseNow: true });
     expect(priceOption(call, ...apart(today))).toMatchObject({ price: 0, exerciseNow: false });
     expect(priceOption(european(put), ...apart(today))).toMatchObject({
@@ -182,8 +182,8 @@ test("extreme inputs give finite numbers within bounds", SLOW, () => {
   for (const type of ["call", "put"] as const) {
     for (const strike of [0.01, 50, 101, 1e4]) {
       for (const volatility of [0, 1e-6, 0.01, 10]) {
-        for (const expiration of ["2026-12-29", "2066-12-28"]) {
-          const option = { type, style: "american", strike, expiration } as const;
+        for (const expirationDate of ["2026-12-29", "2066-12-28"]) {
+          const option = { type, style: "american", strike, expirationDate } as const;
           const result = priceOption(
             option,
             ...apart({ ...base, dividendYield: 0.03, volatility }),

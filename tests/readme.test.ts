@@ -59,13 +59,14 @@ describe("the examples give what their comments say", () => {
     ["Quick start", 0, ["result.price", "result.delta", "result.exerciseNow"]],
     ["with types", 1, ["price"]],
     ["a strategy", 2, ["result.price", "result.theta", "result.legs[1].price"]],
-    ["a binary option", 3, ["result.price", "result.delta"]],
-    ["a binary option from two ordinary ones", 4, ["result.price"]],
-    ["a barrier option", 5, ["result.price", "result.delta"]],
-    ["implied volatility", 6, ["volatility"]],
-    ["the last hours", 7, ["result.price", "result.theta"]],
-    ["many spot prices", 8, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
-    ["many spot prices of a strategy", 9, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
+    ["a strategy with a share", 3, ["result.price", "result.delta"]],
+    ["a binary option", 4, ["result.price", "result.delta"]],
+    ["a binary option from two ordinary ones", 5, ["result.price"]],
+    ["a barrier option", 6, ["result.price", "result.delta"]],
+    ["implied volatility", 7, ["volatility"]],
+    ["the last hours", 8, ["result.price", "result.theta"]],
+    ["many spot prices", 9, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
+    ["many spot prices of a strategy", 10, ["pricer.priceAt(100)", "pricer.priceAt(90)"]],
   ] as const)("%s", (_name, index, names) => {
     const { claims } = run(examples[index]!);
     expect(claims.map(({ name }) => name)).toEqual(names);
@@ -73,7 +74,7 @@ describe("the examples give what their comments say", () => {
   });
 
   test("there are no others", () => {
-    expect(examples).toHaveLength(10);
+    expect(examples).toHaveLength(11);
   });
 });
 
@@ -93,7 +94,7 @@ test("the delta of a binary option on its last day but one", () => {
   )!;
   const at = (valuationDate: string) =>
     api.priceOption(
-      { type: "call", style: "european", strike: 100, expiration: "2027-01-27", payout: 100 },
+      { type: "call", style: "european", strike: 100, expirationDate: "2027-01-27", payout: 100 },
       { spot: 100, volatility: 0.3 },
       { valuationDate, rate: 0.04 },
     ).delta;
@@ -110,7 +111,7 @@ test("what it says of the barrier option without its barrier, with the other mon
         type: "call",
         style: "european",
         strike: 100,
-        expiration: "2027-03-26",
+        expirationDate: "2027-03-26",
         ...(monitoring && { barrier: { level: 120, type: "up-and-out", monitoring } }),
       },
       { spot, volatility: 0.3 },
@@ -127,7 +128,7 @@ test("what it says of the barrier option without its barrier, with the other mon
 test("the picture at the top, and what is said below it", () => {
   const price = (style: "american" | "european") =>
     api.priceOption(
-      { type: "put", style, strike: 100, expiration: "2027-12-28" },
+      { type: "put", style, strike: 100, expirationDate: "2027-12-28" },
       { spot: 70, volatility: 0.2 },
       { valuationDate: "2026-12-28", rate: 0.04 },
     );
@@ -142,7 +143,12 @@ test("the picture at the top, and what is said below it", () => {
 });
 
 test("the errors it shows are the ones that come", () => {
-  const option = { type: "put", style: "american", strike: 95, expiration: "2027-01-27" } as const;
+  const option = {
+    type: "put",
+    style: "american",
+    strike: 95,
+    expirationDate: "2027-01-27",
+  } as const;
   const underlying = { spot: 100, volatility: 0.3 };
   const market = { valuationDate: "2026-12-28", rate: 0.04 };
   const shown = blocks("text").flatMap((block) => block.trim().split("\n"));
@@ -161,7 +167,7 @@ test("its ways to write today's date and the time now give text that is accepted
   expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   expect(now).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
   for (const date of [today, now]) {
-    const option = { type: "put", style: "american", strike: 95, expiration: date } as const;
+    const option = { type: "put", style: "american", strike: 95, expirationDate: date } as const;
     const market = { valuationDate: date, rate: 0.04 };
     expect(api.priceOption(option, { spot: 90, volatility: 0.3 }, market).price).toBe(5);
   }

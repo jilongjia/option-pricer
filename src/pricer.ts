@@ -1,5 +1,5 @@
 import { checkNotNegative } from "./checks.js";
-import type { Market } from "./market.js";
+import { type Market, checkMarket } from "./market.js";
 import { legVolatility, pricesAtAnySpot } from "./method.js";
 import {
   type BarrierOption,
@@ -8,7 +8,12 @@ import {
   type VanillaOption,
   checkStrategy,
 } from "./products/index.js";
-import { type Underlying, type UnderlyingWithoutSpot, checkVolatility } from "./underlying.js";
+import {
+  type Underlying,
+  type UnderlyingWithoutSpot,
+  checkUnderlying,
+  checkVolatility,
+} from "./underlying.js";
 
 /** One option, ready to be priced at many spot prices. */
 export interface OptionPricer {
@@ -52,7 +57,7 @@ export interface StrategyPricer {
  * `priceStrategy` gives.
  *
  * A spot price in `underlying` is not used, and a volatility there only for the
- * legs without one of their own.
+ * options without one of their own.
  */
 export function createStrategyPricer(
   legs: readonly StrategyLeg[],
@@ -60,7 +65,13 @@ export function createStrategyPricer(
   market: Market,
 ): StrategyPricer {
   checkStrategy(legs);
-  const pricers = legs.map(({ quantity, volatility, ...option }, index) => {
+  checkUnderlying(underlying);
+  checkMarket(market);
+  const pricers = legs.map((leg, index) => {
+    if (leg.type === "underlying") {
+      return { quantity: leg.quantity, priceAt: (spot: number) => spot };
+    }
+    const { quantity, volatility, ...option } = leg;
     const name = `legs[${index}]`;
     const pricesWith = pricesAtAnySpot(option, underlying, market, name);
     return { quantity, priceAt: pricesWith(legVolatility(volatility, underlying, name)) };

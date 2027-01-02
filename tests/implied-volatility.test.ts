@@ -3,7 +3,12 @@ import { type VanillaOption, priceOption, solveImpliedVolatility } from "../src/
 import { apart } from "./helpers.js";
 import quantlib from "./reference/european-quantlib.json" with { type: "json" };
 
-const put: VanillaOption = { type: "put", style: "european", strike: 95, expiration: "2027-01-27" };
+const put: VanillaOption = {
+  type: "put",
+  style: "european",
+  strike: 95,
+  expirationDate: "2027-01-27",
+};
 const base = { valuationDate: "2026-12-28", spot: 100, rate: 0.04 };
 
 test("it finds the volatility again that QuantLib priced with", () => {
@@ -11,13 +16,18 @@ test("it finds the volatility again that QuantLib priced with", () => {
   for (const {
     type,
     strike,
-    expiration,
+    expirationDate,
     volatility,
     rate,
     dividendYield,
     price,
   } of quantlib.cases) {
-    const option = { type: type as "call" | "put", style: "european", strike, expiration } as const;
+    const option = {
+      type: type as "call" | "put",
+      style: "european",
+      strike,
+      expirationDate,
+    } as const;
     const inputs = {
       valuationDate: quantlib.valuationDate,
       spot: quantlib.spot,

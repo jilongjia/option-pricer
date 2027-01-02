@@ -16,7 +16,7 @@ const call: BinaryOption = {
   type: "call",
   style: "european",
   strike: 100,
-  expiration: "2027-01-27",
+  expirationDate: "2027-01-27",
   payout: 10,
 };
 const put: BinaryOption = { ...call, type: "put" };
@@ -29,13 +29,13 @@ describe("answers from elsewhere", () => {
   const optionOf = ({
     type,
     strike,
-    expiration,
+    expirationDate,
   }: (typeof reference)["quantlib" | "dividends"][0]) =>
     ({
       ...call,
       type: type as "call" | "put",
       strike,
-      expiration,
+      expirationDate,
       payout: reference.payout,
     }) as const;
   const { valuationDate, spot } = reference;
@@ -212,10 +212,10 @@ describe("limits", () => {
     for (const type of ["call", "put"] as const) {
       for (const strike of [0.01, 1, 50, 99, 101, 200, 1e4, 1e6]) {
         for (const volatility of [1e-9, 0.001, 0.05, 1, 10]) {
-          for (const expiration of ["2026-12-29", "2027-12-28", "2066-12-28"]) {
-            const option = { ...call, type, strike, expiration };
+          for (const expirationDate of ["2026-12-29", "2027-12-28", "2066-12-28"]) {
+            const option = { ...call, type, strike, expirationDate };
             const result = priceOption(option, ...apart({ ...base, volatility }));
-            const label = JSON.stringify({ type, strike, volatility, expiration });
+            const label = JSON.stringify({ type, strike, volatility, expirationDate });
             for (const name of ["price", ...greeks] as const) {
               expect(Number.isFinite(result[name]), `${name} of ${label}`).toBe(true);
             }
@@ -248,7 +248,7 @@ test("in a strategy, next to an ordinary option with a volatility of its own", (
 
 test("its implied volatility is refused, as two of them can give the same price", () => {
   const [underlying, market] = apart({ ...base, spot: 95 });
-  const year = { ...call, expiration: "2027-12-28" };
+  const year = { ...call, expirationDate: "2027-12-28" };
   const price = (volatility: number) =>
     priceOption(year, { ...underlying, volatility }, market).price;
   expect(price(0.0342)).toBeCloseTo(3.5, 2);

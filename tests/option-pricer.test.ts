@@ -16,7 +16,7 @@ const put: VanillaOption = {
   type: "put",
   style: "american",
   strike: 100,
-  expiration: "2027-03-28",
+  expirationDate: "2027-03-28",
 };
 const call: VanillaOption = { ...put, type: "call" };
 const market: Market = { valuationDate: "2026-12-28", rate: 0.04 };
@@ -64,24 +64,24 @@ describe("the prices are those that each spot price gets by itself", () => {
     ["a binary put with a dividend", binary(put), stock],
     [
       "a binary put on a share nearly used up by its dividends",
-      binary({ ...put, expiration: "2027-12-28" }),
+      binary({ ...put, expirationDate: "2027-12-28" }),
       { volatility: 0.3, dividends: quarterly(3, 15) },
     ],
-    ["a put that ends tomorrow", { ...put, expiration: "2026-12-29" }, underlying],
+    ["a put that ends tomorrow", { ...put, expirationDate: "2026-12-29" }, underlying],
     [
       "a call two days before the end, with a dividend tomorrow",
-      { ...call, expiration: "2026-12-30" },
+      { ...call, expirationDate: "2026-12-30" },
       { ...stock, dividends: [{ exDate: "2026-12-29", amount: 1 }] },
     ],
-    ["on the last day", { ...put, expiration: "2026-12-28" }, underlying],
+    ["on the last day", { ...put, expirationDate: "2026-12-28" }, underlying],
     [
       "a put over two years with eight dividends",
-      { ...put, expiration: "2028-12-28" },
+      { ...put, expirationDate: "2028-12-28" },
       { volatility: 0.3, dividends: quarterly(8, 1) },
     ],
     [
       "a call over two years with eight dividends",
-      { ...call, expiration: "2028-12-28" },
+      { ...call, expirationDate: "2028-12-28" },
       { volatility: 0.3, dividends: quarterly(8, 1) },
     ],
     [
@@ -91,18 +91,18 @@ describe("the prices are those that each spot price gets by itself", () => {
     ],
     [
       "a put on a share nearly used up by its dividends",
-      { ...put, expiration: "2027-12-28" },
+      { ...put, expirationDate: "2027-12-28" },
       { volatility: 0.3, dividends: quarterly(3, 15) },
     ],
     ["a call on an index", call, { volatility: 0.15, dividendYield: 0.015 }],
     [
       "a call best exercised at a price far above the strike",
-      { ...call, expiration: "2036-12-28" },
+      { ...call, expirationDate: "2036-12-28" },
       { volatility: 0.05, dividendYield: 0.015 },
     ],
     [
       "a put best exercised at a price far below the strike",
-      { ...put, expiration: "2029-12-28" },
+      { ...put, expirationDate: "2029-12-28" },
       { volatility: 0.1, dividendYield: 0.12 },
     ],
     [
@@ -112,22 +112,22 @@ describe("the prices are those that each spot price gets by itself", () => {
     ],
     [
       "a call with a dividend so large that the strike is at the end of the usual table",
-      { ...call, expiration: "2027-01-11" },
+      { ...call, expirationDate: "2027-01-11" },
       { volatility: 0.1, dividends: [{ exDate: "2027-01-06", amount: 15 }] },
     ],
     [
       "a call with the strike at the end of even the tallest table",
-      { ...call, expiration: "2026-12-31" },
+      { ...call, expirationDate: "2026-12-31" },
       { volatility: 0.02, dividends: [{ exDate: "2026-12-30", amount: 9.03 }] },
     ],
     [
       "a put with more interest until expiration than the share price moves",
-      { ...put, expiration: "2035-12-28" },
+      { ...put, expirationDate: "2035-12-28" },
       { volatility: 0.02 },
     ],
     [
       "a call with more yield until expiration than the share price moves",
-      { ...call, expiration: "2035-12-28" },
+      { ...call, expirationDate: "2035-12-28" },
       { volatility: 0.02, dividendYield: 0.08 },
     ],
     ["without volatility", put, { ...stock, volatility: 0 }],
@@ -215,14 +215,14 @@ describe("without volatility, when the share price can only move in one way", ()
 
 describe("answers from elsewhere", () => {
   test("QuantLib, every third American option", SLOW, () => {
-    for (const { price, type, strike, expiration, ...rest } of quantlib.cases.filter(
+    for (const { price, type, strike, expirationDate, ...rest } of quantlib.cases.filter(
       (_, i) => i % 3 === 0,
     )) {
       const option = {
         type: type as "call" | "put",
         style: "american",
         strike,
-        expiration,
+        expirationDate,
       } as const;
       const { volatility, rate, dividendYield } = rest;
       const on = { valuationDate: quantlib.valuationDate, rate };
@@ -233,12 +233,12 @@ describe("answers from elsewhere", () => {
   });
 
   test("112 options with one or two dividends", SLOW, () => {
-    for (const { method, type, style, strike, expiration, price, ...rest } of reference.cases) {
+    for (const { method, type, style, strike, expirationDate, price, ...rest } of reference.cases) {
       const option = {
         type: type as "call" | "put",
         style: style as "american" | "european",
         strike,
-        expiration,
+        expirationDate,
       };
       const inputs = { valuationDate: reference.valuationDate, ...rest };
       const { priceAt } = createOptionPricer(option, ...apart(inputs));
@@ -256,12 +256,12 @@ describe("what has to hold for any option", () => {
     ["a put", put, underlying],
     ["a put with a dividend", put, stock],
     ["a call with a dividend", call, stock],
-    ["a put with large dividends", { ...put, expiration: later }, large],
-    ["a European put with large dividends", european({ ...put, expiration: later }), large],
-    ["a call with large dividends", { ...call, expiration: later }, large],
+    ["a put with large dividends", { ...put, expirationDate: later }, large],
+    ["a European put with large dividends", european({ ...put, expirationDate: later }), large],
+    ["a call with large dividends", { ...call, expirationDate: later }, large],
     [
       "a call on an index",
-      { ...call, expiration: later },
+      { ...call, expirationDate: later },
       { volatility: 0.1, dividendYield: 0.02 },
     ],
   ])(
@@ -343,7 +343,7 @@ describe("something wrong", () => {
     );
     expect(create(put, underlying, { ...market, rate: 4 })).toThrow("Write 4% as 0.04.");
     expect(create(put, underlying, { ...market, valuationDate: "2027-03-29" })).toThrow(
-      "option.expiration (2027-03-28) is before market.valuationDate (2027-03-29).",
+      "option.expirationDate (2027-03-28) is before market.valuationDate (2027-03-29).",
     );
   });
 });
@@ -364,7 +364,7 @@ function drawn(count: number, seed: number) {
       type: random() < 0.5 ? "put" : "call",
       style: random() < 0.8 ? "american" : "european",
       strike: 100,
-      expiration: dayAfter(days),
+      expirationDate: dayAfter(days),
     };
     // Ordinary dividends, very large ones, a yield or nothing.
     const kind = random();

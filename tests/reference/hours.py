@@ -132,7 +132,7 @@ def case(option, market, barrier=None, monitoring=None):
             method = "integral" if drops else "QuantLib"
             price = barriers.continuous(SPOT, 0, *terms)
     answer = {"method": method, "type": kind, "style": style, "strike": strike}
-    answer["expiration"] = expiration
+    answer["expirationDate"] = expiration
     if barrier:
         hit, level, rebate = barrier
         answer["barrier"] = {
