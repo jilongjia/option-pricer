@@ -10,7 +10,7 @@ Option pricing for stocks, ETFs and stock indices, in TypeScript and JavaScript.
 - **Binary options**, which pay a fixed amount or nothing.
 - **Barrier options**, which end or start to count when the share price hits a level.
 - **Implied volatility** from a market price.
-- **Hours and minutes** in the last days of an option, also on the day it ends.
+- **Hours and minutes** in the last days of an option, also on the day it ends (0DTE).
 - **Many share prices at once**, for charts of an option or a strategy: hundreds in a
   fraction of a second.
 
@@ -225,6 +225,8 @@ const result = priceStrategy(
 result.price; // 98.793: the share at 100, less the call that you sold
 result.delta; // 0.737: it moves like that much of a share
 ```
+
+A protective put is a share with a put that you bought, and a collar is a share with both.
 
 - **One share goes with one option**, as all prices here are per share. For 100 shares and
   one contract on 100 shares, fill in `100` and `-100`, not `100` and `-1`.
